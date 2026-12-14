@@ -1,0 +1,279 @@
+# Social media automation platform: plan and architecture
+
+Dec 12, 2026 · @Shuvojit Roy
+
+## Overview
+
+Laravel diye ekta multi-tenant SaaS banabo: ek dashboard theke Facebook, Instagram, X, LinkedIn, TikTok, YouTube ar Pinterest-e post likha, schedule, approve, publish ar analytics. Buffer-er moto shohoj UX, Postiz-er moto AI + automation, ar ekta **Agent mode** jekhane AI nijei plan kore, likhe, schedule kore ar result dekhe strategy thik kore.
+
+**Target user:** small business, agency, creator. Agency-r jonno multi-workspace + client approval shobcheye boro selling point.
+
+**Differentiator:** Buffer/Postiz-e AI mainly caption helper. Amader Agent mode pura content calendar chalabe, kintu manush-er approval gate thakbe.
+
+**Shobcheye boro jhuki code na, platform approval.** Prottek platform-e app review lagbe; review chara TikTok ar Pinterest post private thake. Tai development-er shathe shathe prothom mash thekei app review shuru korte hobe.
+
+## Features
+
+MVP-te shudhu scheduling, 3 ta platform ar basic AI; baki gulo dhape dhape ashbe.
+
+| Feature | MVP | Phase 2 | Phase 3 |
+| --- | --- | --- | --- |
+| Post composer (text, image, video, per-platform preview) | Yes |  |  |
+| Calendar + queue + time slots | Yes |  |  |
+| Platforms | Facebook Page, Instagram, LinkedIn | X, YouTube, Pinterest | TikTok (audit-er por) |
+| Media library (S3) | Yes |  |  |
+| AI caption, hashtag, rewrite, translate (Bangla/English) | Yes |  |  |
+| AI image generation |  | Yes |  |
+| Workspaces + team roles | Basic (owner, member) | Approval workflow, client portal |  |
+| Analytics | Post-level stats | Dashboard, best time to post | AI insight report |
+| RSS / auto-post, recurring post, evergreen queue |  | Yes |  |
+| Agent mode |  | Assistant (suggest only) | Autopilot (approval gate shoho) |
+| Public API + webhooks, MCP server |  |  | Yes |
+| Billing (Stripe / SSLCommerz) | Yes |  |  |
+
+## Platform integration
+
+Shob platform OAuth 2.0 use kore; X chara baki shob API free, kintu prottek-er app review ache. Review-er age TikTok, Pinterest ar YouTube-er post private thake.
+
+| Platform | API | Review / gate | Main limit | Cost |
+| --- | --- | --- | --- | --- |
+| Facebook Page | Graph API (`pages_manage_posts`) | Meta App Review + Business Verification | Graph API rate limit | Free |
+| Instagram | Instagram Graph API (Business/Creator account) | Meta App Review | 100 API post / 24 ghonta per account; container 24 ghonta-y expire | Free |
+| X (Twitter) | X API v2 | Developer account | Pay-per-use credit | $0.015 per post, link thakle $0.20 |
+| LinkedIn | Community Management API | Development tier, tarpor Standard tier; registered company + verified Page lagbe | Tier onujayi | Free |
+| TikTok | Content Posting API (Direct Post / Upload to inbox) | Audit-er age shob post private, 24 ghonta-y max 5 user | \~15 post/din per creator | Free |
+| YouTube | Data API v3 `videos.insert` | Unverified project-er upload private; audit lagbe | Default quota: din-e \~100 upload call, baki endpoint 10,000 unit | Free |
+| Pinterest | API v5 `POST /v5/pins` | Trial theke Standard (demo video) | Trial: 1,000 request/din, Pin shudhu nijer kache visible | Free |
+
+**Design rule:** prottek platform ekta `Provider` class (Postiz-er `SocialAbstract` pattern-er moto): `authorize()`, `refreshToken()`, `publish()`, `fetchAnalytics()`, `limits()`. Notun platform jog korte shudhu ekta class.
+
+Sources: [X pricing](https://docs.x.com/x-api/getting-started/pricing), [Instagram publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing), [TikTok guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines), [YouTube quota](https://developers.google.com/youtube/data/determine_quota_cost), [LinkedIn app review](https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review), [Pinterest access tiers](https://developers.pinterest.com/docs/key-concepts/access-tiers/)
+
+## System architecture
+
+Web app shudhu data save kore ar job queue-te dey; social platform-e asol call shob background worker kore. Tai slow API ba error-e user-er UI kokhono atke na.
+
+*Diagram: Only background workers talk to social platforms (system architecture · Laravel monolith + queue workers)*
+
+- **Laravel web app:** UI serve, validation, policy (ke ki korte pare), post save. Platform API sorasori call kore na.
+- **Scheduler:** proti minute due post khuje Redis queue-te publish job dey.
+- **Queue workers (Horizon):** publish, metrics sync, media processing, Agent run; prottek platform-er alada queue.
+- **Provider classes:** prottek platform-er OAuth, publish, analytics code ek jaygay; notun platform = notun class.
+- **AI agent:** brand profile ar analytics pore post draft kore DB-te rakhe; publish hoy shudhu approval-er por, normal pipeline diye.
+- **Reverb:** approval request, publish result, agent progress browser-e live dekhay.
+
+## Tech stack
+
+Laravel 13 + Inertia + React ekta monolith hishebe shuru korbo; alada microservice MVP-te lagbe na.
+
+| Layer | Choice | Keno |
+| --- | --- | --- |
+| Backend | Laravel 13, PHP 8.3+ | Apnar pochonder stack; queue, scheduler, auth sob built-in |
+| Frontend | Inertia.js + React + Tailwind (Laravel React starter kit) | SPA feel, alada API lagbe na; calendar-er jonno FullCalendar |
+| Database | PostgreSQL | JSONB (platform-specific settings), time-series analytics |
+| Queue + cache | Redis + Laravel Horizon | Publish job, retry, monitoring dashboard |
+| Scheduler | Laravel Scheduler (`schedule:run` every minute) | Due post dispatch |
+| Media | S3 / Cloudflare R2 + FFmpeg (`pbmedia/laravel-ffmpeg`) | Video resize/transcode, platform-wise format |
+| OAuth | Laravel Socialite + SocialiteProviders | FB, LinkedIn, TikTok, Pinterest, X driver ready |
+| AI | `laravel/ai` (official Laravel AI SDK) | Agent, tools, memory, OpenAI/Anthropic/Gemini ek API-te |
+| Realtime | Laravel Reverb | Approval notification, agent progress live |
+| Billing | Laravel Cashier (Stripe) + SSLCommerz/bKash (BD market) | Subscription plan |
+| Roles | `spatie/laravel-permission` | Workspace role |
+| Multi-tenancy | Workspace-scoped (`workspace_id` column + global scope) | Shohoj; alada DB lagbe na |
+| Hosting | Laravel Cloud ba Forge + VPS | Queue worker + scheduler shohoje |
+
+Postiz scheduling-er jonno Temporal use kore; Laravel-e Horizon + DB-state + idempotent job diye shei reliability pawa jay, extra service chara.
+
+Sources: [Laravel AI SDK](https://laravel.com/docs/ai-sdk), [Postiz architecture](https://docs.postiz.com/howitworks.md)
+
+## Database design
+
+Mul idea: ekta `post` (content) onek `post_targets`-e jay (prottek channel-e alada status, alada result). Ei split-tai publish, retry ar analytics shohoj kore.
+
+| Table | Main columns | Note |
+| --- | --- | --- |
+| `users` | name, email, password, timezone |  |
+| `workspaces` | name, owner\_id, plan, settings (jsonb), agent\_paused, agent\_daily\_cap | Tenant boundary; `agent_paused` = workspace kill switch |
+| `workspace_user` | workspace\_id, user\_id, role | owner / admin / editor / approver / client |
+| `channels` | workspace\_id, provider, external\_id, name, avatar, access\_token (encrypted), refresh\_token (encrypted), token\_expires\_at, status | Ekta connected account/page |
+| `posts` | workspace\_id, author\_id, content, status, scheduled\_at, timezone, source (manual / agent / rss), agent\_run\_id | draft, pending\_approval, approved, scheduled, publishing, published, failed |
+| `post_targets` | post\_id, channel\_id, override\_content, settings (jsonb), status, external\_post\_id, url, error, attempts, locked\_at, job\_uuid, publish\_started\_at, published\_at | Prottek platform-er result; `locked_at` + `job_uuid` crash recovery-r jonno |
+| `media` | workspace\_id, path, mime, size, width, height, duration, variants (jsonb), expires\_at, last\_attached\_at | `expires_at` null = rakhbo; set thakle cleanup job delete korbe |
+| `media_post` | post\_id, media\_id, order | Media kon post-e use hocche (reference) |
+| `approvals` | post\_id, reviewer\_id, decision, comment | Approval history |
+| `comments` | post\_id, user\_id, body | Team internal note |
+| `time_slots` | channel\_id, day\_of\_week, time | Buffer-style queue |
+| `post_metrics` | post\_target\_id, likes, comments, shares, impressions, reach, clicks, captured\_at | Snapshot, time-series |
+| `channel_metrics` | channel\_id, followers, impressions, date | Daily |
+| `agent_runs` | workspace\_id, goal, mode, status, plan (jsonb), input\_tokens, output\_tokens, credits\_used | Agent mode session |
+| `agent_steps` | agent\_run\_id, tool, input (jsonb), output (jsonb), created\_at | Audit log |
+| `brand_profiles` | workspace\_id, voice, audience, do\_dont | AI-r jonno brand context |
+| `brand_examples` | workspace\_id, channel\_id, post\_target\_id, content\_snapshot, engagement\_rate, source (auto / pinned), excluded | Sera post-er udahoron, platform-wise |
+| `ai_credit_balances` | workspace\_id, period\_start, text\_credits\_limit, text\_credits\_used, image\_credits\_limit, image\_credits\_used | Monthly, plan theke |
+| `ai_credit_ledger` | workspace\_id, user\_id, agent\_run\_id, type (text / image), credits, model, tokens, status (reserved / charged / refunded), created\_at | Prottek AI call-er hishab |
+| `subscriptions` | Cashier table |  |
+
+Token shob `encrypted` cast diye rakhbo, ar `posts`/`post_targets`-e `scheduled_at` + `status` index.
+
+## Scheduling and publishing engine
+
+Proti minute scheduler due post khuje queue-te dey; prottek channel-er publish alada job, tai ek platform fail korle baki gulo atke na.
+
+1. `schedule:run` proti minute `DispatchDuePosts` chalay: `status = scheduled AND scheduled_at <= now()`, `lockForUpdate()` diye row lock, status `publishing` kore.
+2. Prottek `post_target`-er jonno `PublishToChannel` job, provider-wise queue-te (`publish-instagram`, `publish-x` ...), jate ek platform slow hole onno gulo na atke.
+3. Job: token expire hole age refresh, media variant ready ache kina check, tarpor `Provider::publish()`.
+4. Success hole `external_post_id`, `url`, `published_at` save; sob target shesh hole `post.status = published`.
+5. Fail hole error type dekhe: rate limit hole `release()` delay shoho; token invalid hole channel `needs_reconnect` ar user-ke notification; baki error-e exponential backoff (1m, 5m, 30m), 3 bar por `failed`.
+6. Idempotency: job shuru-r age `external_post_id` already ache kina check, jate retry-te duplicate post na hoy.
+
+**Crash recovery (`locked_at` + `job_uuid`):** worker crash ba timeout hole post jeno atke na thake, abar duplicate-o na hoy.
+
+- Job shuru-te ekta atomic update: `UPDATE post_targets SET locked_at = now(), job_uuid = ? WHERE id = ? AND (locked_at IS NULL OR locked_at < now() - interval '10 min')`. Row update na hole onno worker kaj korche, job chere dey.
+- Platform API call-er thik age `publish_started_at` set, success-er shathe shathe `external_post_id` save ar lock clear.
+- `ReleaseStaleLocks` 10 minute-er beshi purono lock khuje: `publish_started_at` null hole API call hoyni, nirapode abar queue-te dey.
+- `publish_started_at` set kintu `external_post_id` nei: platform post nite pare, abar na-o pare. Tokhon andhe retry na kore status `unknown` kori; jei platform-e recent post list kora jay, sekhane content mile dekhi, na pele user-ke "check korun" notification.
+- Jei API idempotency key ba client reference ney, sekhane `job_uuid` pathabo.
+
+**Pre-publish validation (composer-ei):** character limit (X 280), video duration, aspect ratio, Instagram-e media baddhotamulok, Pinterest-e board lagbe. Error user schedule korar shomoy-i dekhbe, publish-er shomoy na.
+
+**Background job aro:** `RefreshExpiringTokens` (daily), `SyncPostMetrics` (published post-er 1h, 24h, 7d por), `SyncChannelMetrics` (daily), `ProcessMedia` (upload-er por FFmpeg variant), ReleaseStaleLocks (proti 5 minute), CleanupExpiredMedia (daily).
+
+**Rate limit:** Redis-e per-channel counter (jemon Instagram 100/24h) rakhbo; limit-er kache gele composer-e warning.
+
+## AI captions and Agent mode
+
+AI duita stor-e: composer-e helper (caption, hashtag, rewrite, Bangla/English translate), ar Agent mode jekhane user shudhu goal dey ("protti shoptahe 3 ta post, notun product launch") ar agent baki kaj kore. Duitai `laravel/ai` SDK-r Agent class diye.
+
+*Diagram: Agent plans and writes, but nothing publishes without approval (Agent mode loop · approval gate before publish)*
+
+**Duita mode:**
+
+- **Assistant (Phase 2):** agent plan ar draft banay, shob `pending_approval`-e jay. Manush approve korle schedule.
+- **Autopilot (Phase 3):** admin chaile kichu channel-e auto-approve chalu korte pare, kintu daily cap ar kill switch shoho.
+
+**Agent-er tools** (prottekta ekta PHP Tool class, workspace scope-er bhitore):
+
+| Tool | Kaj | Permission |
+| --- | --- | --- |
+| `get_brand_profile` | Brand voice, audience, do/don't | Read |
+| `get_analytics` | Recent post performance, best time | Read |
+| `list_scheduled_posts` | Calendar-e ki ache, duplicate edate | Read |
+| `generate_caption` | Platform-wise text (X 280 char, LinkedIn long) | Write draft |
+| `generate_image` | AI image, media library-te save | Write draft |
+| `create_draft_post` | Post + targets, status `pending_approval` | Write draft |
+| `suggest_schedule_time` | Best-time data theke slot | Read |
+| `request_approval` | Approver-ke notify | Notify |
+
+**Guardrails:** agent kokhono sorasori publish tool pay na; workspace-er bahire data dekhte pare na; prottek run-e token budget ar max post shonkha; prottek step `agent_steps`-e log, jate user dekhte pare agent ki keno korlo; long run queue-te chole, Reverb diye progress live.
+
+**Kill switch ar hard limit:** bug holeo agent jeno ekbare 50 ta post schedule na kore.
+
+- Code-e constant `AGENT_MAX_POSTS_PER_DAY = 10` per workspace. Workspace setting (`agent_daily_cap`) er cheye kom korte pare, beshi na. Agent ba prompt ei limit bodlate pare na.
+- Per channel-o cap (jemon din-e 3 ta), ar platform-er nijer limit (Instagram 100/24h) to achei. Kajer limit = egulor moddhe shobcheye chhotota.
+- Limit check `create_draft_post` tool-er bhitore DB count diye, transaction + lock shoho; tai ekshathe onek tool call holeo count bhul hobe na.
+- Ek run-e hothat onek post (jemon 5 minute-e 5 tar beshi) hole run nijei `paused`, admin-ke alert.
+- Tin stor-er kill switch: workspace-er `agent_paused` toggle (UI-te ek click), puro system-er jonno env flag `AGENT_GLOBAL_DISABLE`, ar pause korle agent-er banano shob `scheduled` post `pending_approval`-e fire jay.
+
+**Brand examples:** shudhu `voice` / `do_dont` text-er cheye ashol post-er udahoron model-ke onek bhalo style shekhay.
+
+- Prottek channel-er sera 10 ta post `brand_examples`-e. Beche nebo engagement rate diye (engagement / reach), raw like diye na, jate boro audience-er post shubidha na pay.
+- Platform-wise alada: LinkedIn-er lomba post X-er style noshto korbe.
+- User nije post pin korte ba bad dite pare; pinned post auto-update-e soriye deya hoy na.
+- Post text-er snapshot rakhi, karon ashol post platform theke delete hoye jete pare. Proti shoptahe `SyncPostMetrics`-er por list refresh.
+- Notun workspace-e post na thakle user 3 to 5 ta udahoron paste korte pare.
+- Agent `get_brand_profile` tool-e voice + oi channel-er examples pay; prompt-e bola thake style follow korte, copy na korte.
+
+## Team, roles and approval workflow
+
+Workspace-e 5 ta role; approval on thakle editor ba Agent-er likha post approver-er OK chara schedule hobe na.
+
+| Role | Ki korte pare |
+| --- | --- |
+| Owner | Sob, billing, workspace delete |
+| Admin | Channel connect, member invite, settings, Agent mode chalu |
+| Editor | Post likha, draft, approval-e pathano |
+| Approver | Approve / reject / change chaoa, comment |
+| Client (guest) | Shudhu nijer brand-er post dekha ar approve, login chara magic link diyeo |
+
+**Post status flow:** `draft` theke `pending_approval`; approver approve korle `scheduled`, reject korle comment shoho abar `draft`; tarpor `publishing` theke `published` ba `failed`. Approved post edit korle abar `pending_approval`.
+
+**Extra:** per-workspace setting (approval lagbe kina, kon channel-e), Reverb + email notification, post-e internal comment thread, ar sob action-er audit log.
+
+## Analytics dashboard
+
+Platform API theke metric snapshot niye nijer DB-te rakhbo, tai dashboard fast hobe ar trend dekhano jabe.
+
+- **Overview:** total reach, impressions, engagement rate, follower growth; channel ba date range diye filter.
+- **Post performance:** top post, platform-wise compare, content type (image / video / carousel) onujayi.
+- **Best time to post:** nijer post-er engagement by hour x weekday heatmap; ei data Agent-o use korbe.
+- **Reports:** PDF/CSV export, schedule kore client-ke email (agency feature).
+- **AI insight (Phase 3):** "ei mash-e video post 2x beshi reach peyeche" type summary.
+
+Metric availability platform-bhede alada (jemon X-e read call-e credit khoroch hoy), tai sync frequency plan-onujayi limit korbo.
+
+## Security, compliance and billing
+
+- **Token:** OAuth token Laravel `encrypted` cast-e, APP\_KEY rotation plan, log-e kokhono token na.
+- **Tenant isolation:** sob query-te workspace global scope + Policy; feature test diye cross-tenant leak check.
+- **Auth:** 2FA (Laravel Fortify), session management, API-r jonno Sanctum token.
+- **App review-er jonno dorkar:** privacy policy, terms, data deletion URL (Meta-r jonno baddhotamulok), registered company (LinkedIn), demo video prottek platform-er jonno.
+- **Platform policy:** TikTok-er required posting UX (privacy setting, music consent) composer-e banate hobe; spam ba bulk duplicate post block.
+- **Backup:** daily DB backup, S3 versioning.
+- **Billing:** plan = channel count + user count + AI credit. Stripe international, SSLCommerz/bKash Bangladesh-er jonno. AI usage `agent_runs.cost_tokens` diye meter.
+
+**Monthly AI credits:** text ar image-er alada bucket, karon image generation onek dami. Nicher shonkha prostab; launch-er age model pricing dekhe thik korte hobe.
+
+| Plan | Text credit / month | Image credit / month | Unused media delete |
+| --- | --- | --- | --- |
+| Free | 50 | 5 | 7 din |
+| Starter | 500 | 30 | 30 din |
+| Pro | 2,000 | 150 | 30 din |
+| Agency | 10,000 | 500 | 30 din |
+
+- 1 text credit = mota-muti 1,000 token (input + output); dami model-e multiplier (jemon 3x). 1 image credit = 1 ta image (Flux ba DALL-E), HD hole 2.
+- AI call-er age credit **reserve**, success hole **charge**, fail hole **refund**; shob `ai_credit_ledger`-e. Tai ekshathe onek request-eo balance negative hoy na.
+- Balance shesh hole AI button-e upgrade ba add-on credit kenar option; scheduled post publish thamano hoy na.
+- Mash-er shurute `ai_credit_balances` notun row; unused credit carry over hoy na.
+
+**Unused media cleanup:** upload-er shomoy `expires_at = now() + plan-er din`.
+
+- Media kono `scheduled` ba `published` post-e attach hole `expires_at = null` (r kokhono auto-delete na).
+- Shudhu draft-e thakle draft edit korle meyad abar bare; kono post-e na thakle meyad shesh-e delete.
+- `CleanupExpiredMedia` delete-er 2 din age user-ke notification dey, tarpor R2 theke original + variant duitai muchhe DB row soft delete kore.
+- Delete-er age `media_post`-e reference abar check, jate scheduled post-er media bhule na mucche.
+
+## Roadmap
+
+Ek jon full-time Laravel developer hole MVP mota-muti 3 mash, Agent autopilot porjonto 8 mash; app review deri hole timeline pichabe.
+
+*Diagram: MVP in 3 months, Agent autopilot by month 8 (roadmap · 4 phases, 2 gates (ek jon full-stack developer dhore))*
+
+Private beta-r agoi Meta ar LinkedIn approval lagbe, tai Month 1-ei privacy policy, demo video ar company verification shuru korte hobe.
+
+**Prothom shoptaher kaj:**
+
+1. `laravel new` (React starter kit), PostgreSQL, Redis, Horizon setup.
+2. Workspaces, roles ar `channels` migration.
+3. `Provider` interface + Facebook Page provider diye prothom end-to-end publish.
+4. Meta developer app khula, Business Verification shuru.
+
+## Monthly cost estimate and risks
+
+Shuru-te (100 jon user porjonto) masik khoroch mota-muti $60 theke $150; boro khoroch AI ar X API. Ei shonkha estimate, launch-er age provider pricing abar check korun.
+
+| Item | Approx / month | Note |
+| --- | --- | --- |
+| VPS (app + worker), 4 GB | $20 to $40 | Forge/Laravel Cloud fee alada |
+| Managed PostgreSQL + Redis | $15 to $40 |  |
+| S3 / R2 storage | $5 to $15 | R2-te egress free |
+| AI API | $20 to $50+ | Usage-based; user plan-e credit limit |
+| X API | Usage-based | 1,000 link-wala post = \~$200; link-chara $15 |
+| Domain, email (Postmark/SES) | $5 to $10 |  |
+
+**Risk ar mitigation:**
+
+- **App review reject ba deri:** prothom mash-ei apply, demo video ready, MVP-te Meta + LinkedIn diye launch.
+- **API change (X pricing, Meta version):** Provider abstraction, version pin, changelog monitor.
+- **Token expire / disconnect:** auto refresh + reconnect notification.
+- **Agent bhul ba spam post korle:** approval gate default on, daily post cap, kill switch.
+- **X link post khoroch:** link-wala post-er cost plan-e dhore nite hobe ba link reply-te deya option.

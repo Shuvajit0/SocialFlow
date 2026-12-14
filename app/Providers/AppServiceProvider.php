@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageManagerInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
         // Picks FakeProvider or the live provider per config('social.driver').
         $this->app->singleton(SocialProviderManager::class);
         $this->app->singleton(FakeProviderState::class);
+
+        // Media processing (ProcessMedia): GD driver, bound by interface so tests can mock it.
+        $this->app->bind(ImageManagerInterface::class, fn () => ImageManager::gd());
     }
 
     /**

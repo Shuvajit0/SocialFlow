@@ -45,3 +45,14 @@ php artisan test
     set `App\Support\CurrentWorkspace` before running further scoped queries
     (`app(CurrentWorkspace::class)->runAs($workspace, fn () => ...)`).
 - Web routes that need a tenant use the `workspace` middleware (`SetCurrentWorkspace`).
+
+## Media library
+
+- Files go to the disk in `MEDIA_DISK` (`local` in dev/test, `r2` in production; R2 credentials via the `R2_*` env vars).
+  Each `media` row stores its own disk.
+- Upload limits, per-plan retention days, preview variant sizes, `max_pixels` and ffmpeg settings live in `config/media.php`.
+- `ProcessMedia` (queue `media`) builds WebP preview variants with Intervention Image (GD). Videos need `ffmpeg` + `ffprobe`
+  on the worker; without them the video is marked `skipped` and a warning is logged. Variants are previews only:
+  publishing always uses the original file.
+- Expiry rules live in `App\Services\Media\MediaRetention`; `media:cleanup-expired` runs daily (warns 2 days before deleting).
+

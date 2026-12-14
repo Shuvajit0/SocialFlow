@@ -99,6 +99,7 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis:media' => 300,
     ],
 
     /*
@@ -201,7 +202,7 @@ return [
         // General work: notifications, metrics sync, media processing, agent runs.
         'supervisor-default' => [
             'connection' => 'redis',
-            'queue' => ['default'],
+            'queue' => ['default', 'media'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
             'maxProcesses' => 1,

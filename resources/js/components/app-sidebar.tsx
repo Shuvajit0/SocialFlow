@@ -1,5 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid, Share2 } from 'lucide-react';
+import {
+    BookOpen,
+    FolderGit2,
+    ImageIcon,
+    LayoutGrid,
+    Share2,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -15,6 +21,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as channelsIndex } from '@/routes/channels';
+import { index as mediaIndex } from '@/routes/media';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -27,6 +34,11 @@ const mainNavItems: NavItem[] = [
         title: 'Channels',
         href: channelsIndex(),
         icon: Share2,
+    },
+    {
+        title: 'Media',
+        href: mediaIndex(),
+        icon: ImageIcon,
     },
 ];
 

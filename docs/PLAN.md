@@ -241,6 +241,7 @@ Metric availability platform-bhede alada (jemon X-e read call-e credit khoroch h
 - Shudhu draft-e thakle draft edit korle meyad abar bare; kono post-e na thakle meyad shesh-e delete.
 - `CleanupExpiredMedia` delete-er 2 din age user-ke notification dey, tarpor R2 theke original + variant duitai muchhe DB row soft delete kore.
 - Delete-er age `media_post`-e reference abar check, jate scheduled post-er media bhule na mucche.
+- Variant (WebP thumb/large) shudhu preview-r jonno; publish shob shomoy original file diye.
 
 ## Roadmap
 

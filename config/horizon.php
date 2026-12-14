@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\SocialProvider;
 use Illuminate\Support\Str;
 
 return [
@@ -216,7 +217,10 @@ return [
         // blocks publishing to the others (see docs/PLAN.md).
         'supervisor-publish' => [
             'connection' => 'redis',
-            'queue' => ['publish-facebook', 'publish-instagram', 'publish-linkedin'],
+            'queue' => array_map(
+                fn (SocialProvider $provider) => $provider->publishQueue(),
+                SocialProvider::cases(),
+            ),
             'balance' => 'auto',
             'autoScalingStrategy' => 'size',
             'maxProcesses' => 1,

@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Social\FakeProviderState;
+use App\Services\Social\SocialProviderManager;
 use App\Support\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -18,6 +20,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Scoped: reset for every request and every queued job.
         $this->app->scoped(CurrentWorkspace::class);
+
+        // Picks FakeProvider or the live provider per config('social.driver').
+        $this->app->singleton(SocialProviderManager::class);
+        $this->app->singleton(FakeProviderState::class);
     }
 
     /**

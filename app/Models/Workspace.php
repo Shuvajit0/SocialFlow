@@ -102,6 +102,16 @@ class Workspace extends Model
         return $this->hasMany(Channel::class);
     }
 
+    /**
+     * Workspace-scoped, like channels().
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class);
+    }
+
     public function addMember(User $user, WorkspaceRole $role = WorkspaceRole::Editor): void
     {
         $this->users()->syncWithoutDetaching([$user->getKey() => ['role' => $role->value]]);

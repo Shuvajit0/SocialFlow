@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChannelController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -12,6 +13,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Everything that needs a tenant goes inside the `workspace` group.
     Route::middleware('workspace')->group(function () {
         Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+        Route::get('channels', [ChannelController::class, 'index'])->name('channels.index');
+        Route::post('channels/connect/{provider}', [ChannelController::class, 'connect'])->name('channels.connect');
+        Route::get('channels/callback/{provider}', [ChannelController::class, 'callback'])->name('channels.callback');
     });
 });
 

@@ -253,8 +253,10 @@ class PublishToChannel implements ShouldQueue
 
         foreach ($media as $item) {
             /** @var Media $item */
+            // Never publish without the media the user picked: a removed
+            // (expired / deleted) file fails the target for good.
             if ($item->trashed()) {
-                throw new MediaProcessingException("Media #{$item->id} was deleted.");
+                throw new MediaProcessingException('Media removed');
             }
 
             if ($item->status->isProcessing()) {

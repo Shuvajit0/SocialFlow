@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Services\Posts;
+
+use App\Enums\PostStatus;
+use App\Enums\PostTargetStatus;
+use App\Jobs\PublishToChannel;
+use App\Models\Post;
+use App\Support\CurrentWorkspace;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Moves one due post from `scheduled` to `publishing` and queues a
+ * PublishToChannel job per pending target. Used by the per-minute
+ * `posts:dispatch-due` command and by the composer's "Publish now".
+ */
+class PostDispatcher
+{
+    public function __construct(protected CurrentWorkspace $current) {}
+
+    /**
+     * @return int number of jobs queued (0 if the post was not due / already taken)
+     */
+    public function dispatch(Post|int $post): int
+    {
+        $id = $post instanceof Post ? $post->getKey() : $post;
+
+        return DB::transaction(function () use ($id): int {
+            /** @var Post|null $post */
+            $post = Post::acrossWorkspaces()->lockForUpdate()->find($id);
+
+            // Re-check under the lock: another run may have taken it.
+            if ($post === null || $post->status !== PostStatus::Scheduled || $post->scheduled_at === null || $post->scheduled_at->isFuture()) {
+                return 0;
+            }
+
+            return $this->current->runAs($post->workspace_id, function () use ($post): int {
+                $targets = $post->targets()
+                    ->with('channel')
+                    ->where('status', PostTargetStatus::Pending)
+                    ->get();
+
+                $post->status = $targets->isEmpty() ? PostStatus::Failed : PostStatus::Publishing;
+                $post->save();
+
+                foreach ($targets as $target) {
+                    $target->status = PostTargetStatus::Queued;
+                    $target->save();
+
+                    PublishToChannel::dispatch($target->id)
+                        ->onQueue($target->channel->provider->publishQueue())
+                        ->afterCommit();
+                }
+
+                return $targets->count();
+            });
+        });
+    }
+}

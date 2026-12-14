@@ -132,3 +132,38 @@ function runProcessMedia(Media $media): void
 {
     app()->call([new ProcessMedia($media->id), 'handle']);
 }
+
+/*
+|--------------------------------------------------------------------------
+| Composer helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A composer form payload (defaults: schedule tomorrow 10:00 UTC).
+ *
+ * @param  array<int, Channel>  $channels
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function postPayload(array $channels, array $overrides = []): array
+{
+    return [
+        'action' => 'schedule',
+        'content' => 'Hello from SocialFlow!',
+        'channel_ids' => array_map(fn (Channel $c) => $c->id, $channels),
+        'overrides' => [],
+        'media_ids' => [],
+        'scheduled_at' => now()->addDay()->format('Y-m-d').'T10:00',
+        'timezone' => 'UTC',
+        ...$overrides,
+    ];
+}
+
+/**
+ * A channel in the given workspace.
+ */
+function channelIn(Workspace $workspace, SocialProvider $provider = SocialProvider::Facebook, array $attributes = []): Channel
+{
+    return Channel::factory()->provider($provider)->create(['workspace_id' => $workspace->id, ...$attributes]);
+}

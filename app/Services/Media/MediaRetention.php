@@ -48,8 +48,12 @@ class MediaRetention
      */
     public function referencingStatuses(Media|int $media): array
     {
+        // A trashed media's pivot rows only remain so the composer can show
+        // "media removed"; they are never an active reference.
         return DB::table('media_post')
             ->join('posts', 'posts.id', '=', 'media_post.post_id')
+            ->join('media', 'media.id', '=', 'media_post.media_id')
+            ->whereNull('media.deleted_at')
             ->where('media_post.media_id', $media instanceof Media ? $media->getKey() : $media)
             ->pluck('posts.status')
             ->map(fn (string $status) => PostStatus::from($status))

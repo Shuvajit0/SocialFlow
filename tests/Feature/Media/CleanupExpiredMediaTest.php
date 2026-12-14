@@ -111,7 +111,7 @@ it('is scheduled daily', function () {
         ->and($events->first()->expression)->toBe('0 0 * * *');
 });
 
-it('deletes expired media used only by drafts and detaches it', function () {
+it('deletes expired media used only by drafts and keeps the draft reference for the removed note', function () {
     $media = storedMedia($this->workspace, [
         'expires_at' => now()->subDay(),
         'expiry_notified_at' => now()->subDays(3),
@@ -122,6 +122,6 @@ it('deletes expired media used only by drafts and detaches it', function () {
     $this->artisan('media:cleanup-expired');
 
     expect(freshMedia($media)->trashed())->toBeTrue()
-        ->and(DB::table('media_post')->count())->toBe(0);
+        ->and(DB::table('media_post')->where('post_id', $draft->id)->pluck('media_id')->all())->toBe([$media->id]);
     $this->disk->assertMissing($media->path);
 });

@@ -23,7 +23,9 @@ use Illuminate\Support\Facades\DB;
  *    Deletion never happens sooner than `warn_before_days` after the warning.
  * 3. Delete: expired and warned media. The media_post references are checked
  *    again under a row lock right before deleting; media still used by a
- *    scheduled / publishing / published post is never deleted.
+ *    scheduled / publishing / published post is never deleted. Draft
+ *    references are kept (pointing at the trashed row) for the composer's
+ *    "media removed" note.
  */
 #[Signature('media:cleanup-expired')]
 #[Description('Warn about and delete unused media whose retention has expired')]
@@ -125,7 +127,9 @@ class CleanupExpiredMedia extends Command
                 }
 
                 // Only drafts (or nothing) use it: its retention really expired.
-                DB::table('media_post')->where('media_id', $media->id)->delete();
+                // The media_post rows stay (media is only soft deleted) so the
+                // composer can show "media removed" on those drafts; trashed
+                // media never counts as a reference and is never published.
                 $media->deleteFiles();
                 $media->delete();
                 $deleted++;

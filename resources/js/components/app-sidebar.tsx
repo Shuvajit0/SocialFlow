@@ -4,6 +4,7 @@ import {
     FolderGit2,
     ImageIcon,
     LayoutGrid,
+    PenSquare,
     Share2,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -22,6 +23,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as channelsIndex } from '@/routes/channels';
 import { index as mediaIndex } from '@/routes/media';
+import { index as postsIndex } from '@/routes/posts';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -29,6 +31,11 @@ const mainNavItems: NavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Posts',
+        href: postsIndex(),
+        icon: PenSquare,
     },
     {
         title: 'Channels',

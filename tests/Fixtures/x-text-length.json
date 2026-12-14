@@ -1,0 +1,127 @@
+[
+    {
+        "name": "empty",
+        "text": "",
+        "weighted": 0
+    },
+    {
+        "name": "280 ASCII",
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "weighted": 280
+    },
+    {
+        "name": "281 ASCII",
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "weighted": 281
+    },
+    {
+        "name": "plain sentence",
+        "text": "Hello world, this is SocialFlow!",
+        "weighted": 32
+    },
+    {
+        "name": "https URL",
+        "text": "https://example.com/some/really/long/path?with=query&and=more",
+        "weighted": 23
+    },
+    {
+        "name": "URL in text",
+        "text": "Read more at https://socialflow.test/blog/launch-post today.",
+        "weighted": 60
+    },
+    {
+        "name": "bare domain",
+        "text": "Visit example.com for details",
+        "weighted": 41
+    },
+    {
+        "name": "bare domain trailing dot",
+        "text": "See example.org.",
+        "weighted": 28
+    },
+    {
+        "name": "two URLs",
+        "text": "https://a.com and http://b.co.uk/x",
+        "weighted": 51
+    },
+    {
+        "name": "not a URL",
+        "text": "file.unknowntld and a@b",
+        "weighted": 23
+    },
+    {
+        "name": "Bangla 150",
+        "text": "কককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককককক",
+        "weighted": 150
+    },
+    {
+        "name": "Bangla sentence",
+        "text": "আমাদের নতুন পণ্য আজ বাজারে এসেছে!",
+        "weighted": 33
+    },
+    {
+        "name": "CJK 150",
+        "text": "日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日日",
+        "weighted": 300
+    },
+    {
+        "name": "Japanese mixed",
+        "text": "こんにちは world",
+        "weighted": 16
+    },
+    {
+        "name": "simple emoji",
+        "text": "Launch day 🚀🎉",
+        "weighted": 15
+    },
+    {
+        "name": "skin tone",
+        "text": "Nice 👍🏽",
+        "weighted": 7
+    },
+    {
+        "name": "ZWJ family",
+        "text": "Family 👨‍👩‍👧‍👦 time",
+        "weighted": 14
+    },
+    {
+        "name": "flag",
+        "text": "Bangladesh 🇧🇩",
+        "weighted": 13
+    },
+    {
+        "name": "keycap",
+        "text": "Step 1️⃣",
+        "weighted": 7
+    },
+    {
+        "name": "heart VS16",
+        "text": "Love ❤️",
+        "weighted": 7
+    },
+    {
+        "name": "copyright text",
+        "text": "© 2026 SocialFlow™",
+        "weighted": 19
+    },
+    {
+        "name": "curly quotes and dashes",
+        "text": "“Quote” — dash … ellipsis",
+        "weighted": 26
+    },
+    {
+        "name": "NFC normalization",
+        "text": "Café au lait",
+        "weighted": 12
+    },
+    {
+        "name": "hashtags and mentions",
+        "text": "#Launch @socialflow $TSLA",
+        "weighted": 25
+    },
+    {
+        "name": "Arabic",
+        "text": "مرحبا بالعالم",
+        "weighted": 13
+    }
+]

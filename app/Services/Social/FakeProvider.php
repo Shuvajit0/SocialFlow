@@ -144,16 +144,43 @@ class FakeProvider implements SocialProvider
         return new PostMetrics($likes, $comments, $shares, $impressions, $reach, $clicks, CarbonImmutable::now());
     }
 
+    /**
+     * Roughly the real platforms' published limits (Dec 2026), so validation
+     * behaves the same with the fake driver as it will with live providers.
+     */
     public function limits(): ProviderLimits
     {
+        $mb = 1024 * 1024;
+
         return match ($this->platform) {
-            Platform::X => new ProviderLimits(maxCharacters: 280),
-            Platform::Instagram => new ProviderLimits(maxCharacters: 2_200, postsPer24h: 100, requiresMedia: true),
-            Platform::LinkedIn => new ProviderLimits(maxCharacters: 3_000),
-            Platform::Facebook => new ProviderLimits(maxCharacters: 63_206),
-            Platform::TikTok => new ProviderLimits(maxCharacters: 2_200, postsPer24h: 15, requiresMedia: true),
-            Platform::YouTube => new ProviderLimits(maxCharacters: 5_000, requiresMedia: true),
-            Platform::Pinterest => new ProviderLimits(maxCharacters: 500, requiresMedia: true),
+            Platform::X => new ProviderLimits(
+                maxCharacters: 280, maxMedia: 4, maxVideoDurationSeconds: 140, maxVideoSizeBytes: 512 * $mb,
+                allowsMixedMedia: false, lengthCounter: ProviderLimits::LENGTH_X_WEIGHTED,
+            ),
+            Platform::Instagram => new ProviderLimits(
+                maxCharacters: 2_200, postsPer24h: 100, requiresMedia: true, maxMedia: 10,
+                maxVideoDurationSeconds: 90, maxVideoSizeBytes: 300 * $mb, maxVideos: 10,
+            ),
+            Platform::LinkedIn => new ProviderLimits(
+                maxCharacters: 3_000, maxMedia: 9, maxVideoDurationSeconds: 600, maxVideoSizeBytes: 5_120 * $mb,
+                allowsMixedMedia: false,
+            ),
+            Platform::Facebook => new ProviderLimits(
+                maxCharacters: 63_206, maxMedia: 10, maxVideoDurationSeconds: 14_400, maxVideoSizeBytes: 10_240 * $mb,
+                allowsMixedMedia: false,
+            ),
+            Platform::TikTok => new ProviderLimits(
+                maxCharacters: 2_200, postsPer24h: 15, requiresMedia: true, maxMedia: 35,
+                maxVideoDurationSeconds: 600, maxVideoSizeBytes: 4_096 * $mb, allowsMixedMedia: false,
+            ),
+            Platform::YouTube => new ProviderLimits(
+                maxCharacters: 5_000, requiresMedia: true, maxMedia: 1, maxVideoDurationSeconds: 43_200,
+                maxVideoSizeBytes: 256 * 1024 * $mb, allowsMixedMedia: false,
+            ),
+            Platform::Pinterest => new ProviderLimits(
+                maxCharacters: 500, requiresMedia: true, maxMedia: 5, maxVideoDurationSeconds: 900,
+                maxVideoSizeBytes: 2_048 * $mb, allowsMixedMedia: false,
+            ),
         };
     }
 

@@ -88,6 +88,11 @@ class Post extends Model
         return $this;
     }
 
+    public function isEditable(): bool
+    {
+        return $this->status->isEditable();
+    }
+
     public function scheduledAtLocal(): ?CarbonImmutable
     {
         return $this->scheduled_at?->setTimezone($this->timezone);

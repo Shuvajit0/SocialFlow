@@ -85,7 +85,10 @@ class MediaController extends Controller
 
         ProcessMedia::dispatch($media->id);
 
-        return back()->with('status', "Uploaded {$media->original_name}.");
+        return back()
+            ->with('status', "Uploaded {$media->original_name}.")
+            // The composer attaches a fresh upload automatically.
+            ->with('uploaded_media_id', $media->id);
     }
 
     public function destroy(Request $request, Media $media, MediaRetention $retention): RedirectResponse
@@ -101,7 +104,7 @@ class MediaController extends Controller
                 ]);
             }
 
-            DB::table('media_post')->where('media_id', $media->id)->delete();
+            // Draft references stay so the composer shows "media removed".
             $media->deleteFiles();
             $media->delete();
         });

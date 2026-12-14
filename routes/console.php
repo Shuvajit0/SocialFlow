@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 // Publishing engine (docs/PLAN.md).
 Schedule::command('posts:dispatch-due')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('posts:release-stale-locks')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('media:cleanup-expired')->daily()->withoutOverlapping()->onOneServer();

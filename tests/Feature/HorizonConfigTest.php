@@ -9,6 +9,6 @@ it('runs the MVP platform publish queues under Horizon', function () {
         expect($queues)->toContain($provider->publishQueue());
     }
 
-    expect(config('horizon.defaults.supervisor-default.queue'))->toBe(['default'])
+    expect(config('horizon.defaults.supervisor-default.queue'))->toBe(['default', 'media'])
         ->and(config('horizon.defaults.supervisor-publish.connection'))->toBe('redis');
 });

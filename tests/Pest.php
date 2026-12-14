@@ -2,12 +2,17 @@
 
 use App\Enums\PostStatus;
 use App\Enums\SocialProvider;
+use App\Jobs\ProcessMedia;
 use App\Jobs\PublishToChannel;
 use App\Models\Channel;
+use App\Models\Media;
 use App\Models\Post;
 use App\Models\PostTarget;
+use App\Models\Workspace;
 use App\Services\Social\FakeProviderState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -94,4 +99,36 @@ function freshTarget(PostTarget $target): PostTarget
 function freshPost(Post $post): Post
 {
     return Post::acrossWorkspaces()->findOrFail($post->id);
+}
+
+/*
+|--------------------------------------------------------------------------
+| Media helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A media row (default: ready image) with its original stored on the fake disk.
+ */
+function storedMedia(Workspace $workspace, array $attributes = [], ?UploadedFile $file = null): Media
+{
+    $file ??= UploadedFile::fake()->image('photo.jpg', 1200, 800);
+    $path = $file->storeAs("workspaces/{$workspace->id}/media", Str::uuid().'.'.$file->extension(), config('media.disk'));
+
+    return Media::factory()->create([
+        'workspace_id' => $workspace->id,
+        'path' => $path,
+        'size' => $file->getSize(),
+        ...$attributes,
+    ]);
+}
+
+function freshMedia(Media $media): Media
+{
+    return Media::acrossWorkspaces()->withTrashed()->findOrFail($media->id);
+}
+
+function runProcessMedia(Media $media): void
+{
+    app()->call([new ProcessMedia($media->id), 'handle']);
 }

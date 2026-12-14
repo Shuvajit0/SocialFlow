@@ -6,7 +6,10 @@ use App\Enums\PostTargetStatus;
 use App\Events\ChannelNeedsReconnect;
 use App\Events\PostTargetNeedsAttention;
 use App\Models\Channel;
+use App\Models\Media;
 use App\Models\PostTarget;
+use App\Services\Media\Exceptions\MediaNotReadyException;
+use App\Services\Media\Exceptions\MediaProcessingException;
 use App\Services\Social\Exceptions\PublishFailedException;
 use App\Services\Social\Exceptions\RateLimitedException;
 use App\Services\Social\Exceptions\TokenExpiredException;
@@ -107,6 +110,15 @@ class PublishToChannel implements ShouldQueue
             $provider = $providers->for($channel->provider);
             $this->ensureFreshToken($channel, $provider);
             $this->ensureMediaReady($target);
+        } catch (MediaNotReadyException $e) {
+            // Variants still processing: wait without counting an attempt.
+            $this->retryLater($target, (int) config('media.not_ready_release_delay', 60), $e);
+
+            return;
+        } catch (MediaProcessingException $e) {
+            $this->markFailed($target, $e->getMessage());
+
+            return;
         } catch (RateLimitedException $e) {
             $this->retryLater($target, $e->retryAfter, $e);
 
@@ -228,11 +240,31 @@ class PublishToChannel implements ShouldQueue
     }
 
     /**
-     * Hook for the media variant check (no media library yet).
+     * Media must be done processing before publishing. Providers always upload
+     * the ORIGINAL file (variants are previews only); waiting here just makes
+     * sure metadata is known and broken files are caught before the API call.
+     *
+     * @throws MediaNotReadyException while any media is pending / processing
+     * @throws MediaProcessingException when any media failed processing or was deleted
      */
     protected function ensureMediaReady(PostTarget $target): void
     {
-        // TODO: once `media` exists, make sure the platform variants are processed.
+        $media = $target->post->media()->withTrashed()->get();
+
+        foreach ($media as $item) {
+            /** @var Media $item */
+            if ($item->trashed()) {
+                throw new MediaProcessingException("Media #{$item->id} was deleted.");
+            }
+
+            if ($item->status->isProcessing()) {
+                throw new MediaNotReadyException("Media #{$item->id} is still being processed.");
+            }
+
+            if (! $item->isReadyForPublishing()) {
+                throw new MediaProcessingException("Media processing failed for #{$item->id}: {$item->error}");
+            }
+        }
     }
 
     /**

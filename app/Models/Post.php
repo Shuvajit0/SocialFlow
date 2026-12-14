@@ -6,14 +6,17 @@ use App\Enums\PostSource;
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Observers\PostObserver;
 use Carbon\CarbonImmutable;
 use Database\Factories\PostFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
@@ -37,6 +40,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
+#[ObservedBy(PostObserver::class)]
 #[Fillable(['author_id', 'content', 'status', 'scheduled_at', 'timezone', 'source', 'agent_run_id'])]
 class Post extends Model
 {
@@ -95,6 +99,20 @@ class Post extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    /**
+     * Attached media, in order. Attach / detach through
+     * App\Services\Media\PostMediaAttacher so expiry and workspace checks run.
+     *
+     * @return BelongsToMany<Media, $this>
+     */
+    public function media(): BelongsToMany
+    {
+        return $this->belongsToMany(Media::class, 'media_post')
+            ->withPivot('order')
+            ->withTimestamps()
+            ->orderByPivot('order');
     }
 
     /**

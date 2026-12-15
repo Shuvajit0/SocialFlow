@@ -5,3 +5,12 @@ declare module 'twitter-text/dist/esm/parseTweet' {
 
     export default function parseTweet(text: string): ParsedTweet;
 }
+
+declare module 'twitter-text/dist/esm/extractUrlsWithIndices' {
+    import type { UrlWithIndices } from 'twitter-text';
+
+    export default function extractUrlsWithIndices(
+        text: string,
+        options?: { extractUrlsWithoutProtocol?: boolean },
+    ): UrlWithIndices[];
+}

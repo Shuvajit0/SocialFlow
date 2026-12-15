@@ -2,9 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\PostStatus;
+use App\Models\Post;
 use App\Models\Workspace;
 use App\Support\CurrentWorkspace;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -46,10 +49,32 @@ class HandleInertiaRequests extends Middleware
             'currentWorkspace' => function () use ($request) {
                 $workspace = app(CurrentWorkspace::class)->get();
 
-                return $workspace === null ? null : [
+                if ($workspace === null || $request->user() === null) {
+                    return null;
+                }
+
+                $gate = Gate::forUser($request->user());
+
+                return [
                     ...$workspace->only(['id', 'name', 'slug']),
-                    'role' => $request->user()?->roleIn($workspace)?->value,
+                    'role' => $request->user()->roleIn($workspace)?->value,
+                    'can' => [
+                        'editContent' => $gate->allows('editContent', $workspace),
+                        'approvePosts' => $gate->allows('approvePosts', $workspace),
+                        'manageSettings' => $gate->allows('manageSettings', $workspace),
+                        'viewWorkspaceTools' => $gate->allows('viewWorkspaceTools', $workspace),
+                    ],
                 ];
+            },
+            // Sidebar badge on "Needs approval"; null for people who can't approve.
+            'pendingApprovals' => function () use ($request) {
+                $workspace = app(CurrentWorkspace::class)->get();
+
+                if ($workspace === null || $request->user() === null || Gate::forUser($request->user())->denies('approvePosts', $workspace)) {
+                    return null;
+                }
+
+                return Post::query()->where('status', PostStatus::PendingApproval)->count();
             },
             // For the workspace switcher.
             'workspaces' => fn () => $request->user()?->workspaces()

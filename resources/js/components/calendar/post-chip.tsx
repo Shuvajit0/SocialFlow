@@ -33,9 +33,13 @@ export function PostChipBody({
             className={cn(
                 'flex min-w-0 items-start gap-1.5 rounded-md border border-black/5 px-1.5 py-1 text-left text-xs shadow-xs',
                 statusStyle[post.status],
+                // Waiting for an approver: dashed outline on top of the status colour.
+                post.status === 'pending_approval' &&
+                    'border-dashed border-violet-500/70',
                 className,
             )}
             title={`${statusLabel[post.status]} · ${formatTime(post.local_time)}\n${post.excerpt}`}
+            data-status={post.status}
             {...rest}
         >
             <span className="flex shrink-0 -space-x-2 pt-0.5">
@@ -52,6 +56,11 @@ export function PostChipBody({
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 font-semibold">
                     {formatTime(post.local_time)}
+                    {post.status === 'pending_approval' && (
+                        <span className="rounded-sm bg-violet-200/80 px-1 text-[10px] font-medium uppercase dark:bg-violet-900">
+                            Pending
+                        </span>
+                    )}
                     {!post.draggable && (
                         <Lock
                             className="size-3 opacity-60"
@@ -74,7 +83,7 @@ export function PostChipBody({
 
 /**
  * A post on the calendar. Editable posts can be dragged (pointer, touch or
- * keyboard) and opened in the composer.
+ * keyboard) and opened in the composer; the rest open the post page.
  */
 export function PostChip({
     post,
@@ -101,7 +110,7 @@ export function PostChip({
             className={cn(
                 post.draggable
                     ? 'cursor-grab touch-none active:cursor-grabbing'
-                    : 'cursor-not-allowed opacity-90',
+                    : 'cursor-pointer opacity-90',
                 isDragging && 'opacity-40',
             )}
             {...(post.draggable ? { ...attributes, ...listeners } : {})}
@@ -123,5 +132,15 @@ export function PostChip({
         );
     }
 
-    return body;
+    // Read-only: open the post page (preview, comments, approve / reject).
+    return (
+        <Link
+            href={PostController.show.url(post.id)}
+            className="block rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            onClick={(e) => e.stopPropagation()}
+            draggable={false}
+        >
+            {body}
+        </Link>
+    );
 }

@@ -42,6 +42,7 @@ class CalendarController extends Controller
         $canEdit = $this->canEditContent($request);
 
         $posts = Post::query()
+            ->visibleTo($this->role($request))
             ->whereNotNull('scheduled_at')
             ->whereBetween('scheduled_at', [$start->utc()->format('Y-m-d H:i:s'), $end->utc()->format('Y-m-d H:i:s')])
             ->with('targets.channel:id,provider,name,avatar')

@@ -70,6 +70,12 @@ class MemberController extends Controller
                 'canInvite' => $limits->canInvite($workspace),
                 'message' => $limits->maxMembers($workspace) === null ? null : $limits->seatLimitMessage($workspace),
             ],
+            'clients' => [
+                'used' => $limits->clientsUsed($workspace),
+                'max' => $limits->maxClients($workspace),
+                'canInvite' => $limits->canInvite($workspace, null, WorkspaceRole::Client),
+                'message' => $limits->maxClients($workspace) === null ? null : $limits->clientLimitMessage($workspace),
+            ],
             'inviteUrl' => $canManage ? $request->session()->get('inviteUrl') : null,
         ]);
     }

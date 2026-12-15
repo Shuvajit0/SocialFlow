@@ -28,6 +28,12 @@ export type CurrentWorkspace = {
     name: string;
     slug: string;
     role: WorkspaceRole | null;
+    can: {
+        editContent: boolean;
+        approvePosts: boolean;
+        manageSettings: boolean;
+        viewWorkspaceTools: boolean;
+    };
 };
 
 export type Auth = {

@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\MediaType;
 use App\Enums\PostStatus;
+use App\Enums\WorkspaceRole;
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
+use App\Http\Presenters\PostPresenter;
 use App\Http\Requests\Posts\ReschedulePostRequest;
 use App\Http\Requests\Posts\SavePostRequest;
 use App\Models\Channel;
@@ -14,6 +15,8 @@ use App\Models\PostTarget;
 use App\Services\Posts\PostComposer;
 use App\Services\Posts\PostValidator;
 use App\Services\Posts\PostWorkflow;
+use App\Support\ApprovalSettings;
+use App\Support\CurrentWorkspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,18 +37,24 @@ class PostController extends Controller
     public const TABS = [
         'all' => null,
         'draft' => [PostStatus::Draft],
-        'scheduled' => [PostStatus::Scheduled, PostStatus::Publishing, PostStatus::PendingApproval, PostStatus::Approved],
+        'pending_approval' => [PostStatus::PendingApproval],
+        'scheduled' => [PostStatus::Scheduled, PostStatus::Publishing, PostStatus::Approved],
         'published' => [PostStatus::Published],
         'failed' => [PostStatus::Failed],
         'partially_published' => [PostStatus::PartiallyPublished],
     ];
 
+    public function __construct(protected PostPresenter $presenter) {}
+
     public function index(Request $request): Response
     {
-        $tab = array_key_exists((string) $request->query('tab'), self::TABS) ? (string) $request->query('tab') : 'all';
+        $role = $this->role($request);
+        $tabs = collect(self::TABS)->when($role === WorkspaceRole::Client, fn ($t) => $t->except('draft'));
+        $tab = $tabs->has((string) $request->query('tab')) ? (string) $request->query('tab') : 'all';
         $channelId = $request->integer('channel') ?: null;
 
         $base = Post::query()
+            ->visibleTo($role)
             ->when($channelId, fn (Builder $q) => $q->whereHas('targets', fn (Builder $t) => $t->where('channel_id', $channelId)));
 
         $counts = (clone $base)->toBase()
@@ -54,7 +63,7 @@ class PostController extends Controller
             ->pluck('aggregate', 'status');
 
         $posts = (clone $base)
-            ->when(self::TABS[$tab], fn (Builder $q, array $statuses) => $q->whereIn('status', $statuses))
+            ->when($tabs[$tab], fn (Builder $q, array $statuses) => $q->whereIn('status', $statuses))
             ->with(['targets.channel:id,provider,name,avatar,status', 'media'])
             ->orderByRaw('case when scheduled_at is null then 1 else 0 end')
             ->orderByDesc('scheduled_at')
@@ -73,7 +82,7 @@ class PostController extends Controller
                 'timezone' => $post->timezone,
                 'editable' => $post->isEditable(),
                 'media_count' => $post->media->count(),
-                'thumb_url' => $post->media->first() ? $this->thumbUrl($post->media->first()) : null,
+                'thumb_url' => $post->media->first() ? $this->presenter->thumbUrl($post->media->first()) : null,
                 'targets' => $post->targets->map(fn (PostTarget $t) => [
                     'channel_id' => $t->channel_id,
                     'provider' => $t->channel->provider->value,
@@ -84,7 +93,7 @@ class PostController extends Controller
                 ])->values(),
             ]),
             'tab' => $tab,
-            'tabs' => collect(self::TABS)->map(fn (?array $statuses, string $key) => [
+            'tabs' => $tabs->map(fn (?array $statuses, string $key) => [
                 'key' => $key,
                 'count' => $statuses === null
                     ? (int) $counts->sum()
@@ -94,6 +103,31 @@ class PostController extends Controller
             'channel' => $channelId,
             'canEdit' => $this->canEditContent($request),
             'status' => $request->session()->get('status'),
+        ]);
+    }
+
+    /**
+     * Read-only post page: preview, schedule, comment thread, and approve /
+     * reject for reviewers. Open to every member; clients never see drafts.
+     */
+    public function show(Request $request, Post $post): Response
+    {
+        $role = $this->role($request);
+        abort_unless($post->isVisibleTo($role), 404);
+
+        $workspace = app(CurrentWorkspace::class)->get();
+        $post->load(['targets.channel', 'author:id,name', 'media' => fn ($q) => $q->withTrashed()]);
+
+        return Inertia::render('posts/show', [
+            'post' => [
+                ...$this->presenter->review($post, $request->user(), $workspace),
+                'editable' => $post->isEditable(),
+            ],
+            'thread' => $this->presenter->thread($post, $role),
+            'canEdit' => $this->canEditContent($request),
+            'canComment' => $role !== null,
+            'canMarkInternal' => $role !== null && $role !== WorkspaceRole::Client,
+            'userTimezone' => $request->user()->timezone ?: 'UTC',
         ]);
     }
 
@@ -129,9 +163,15 @@ class PostController extends Controller
     {
         abort_unless($this->canEditContent($request), 403);
 
-        $post = $composer->reschedule($post, $request->string('scheduled_at')->toString(), $request->string('timezone')->toString());
+        $post = $composer->reschedule($post, $request->user(), $request->string('scheduled_at')->toString(), $request->string('timezone')->toString());
 
-        return back()->with('status', 'Moved to '.$post->scheduledAtLocal()?->format('M j, Y g:i A').' ('.$post->timezone.').');
+        $message = 'Moved to '.$post->scheduledAtLocal()?->format('M j, Y g:i A').' ('.$post->timezone.').';
+
+        if ($post->status === PostStatus::PendingApproval) {
+            $message .= ' Sent for approval.';
+        }
+
+        return back()->with('status', $message);
     }
 
     protected function save(SavePostRequest $request, PostComposer $composer, ?Post $post): RedirectResponse
@@ -155,8 +195,11 @@ class PostController extends Controller
                 return $name.' at '.$p->scheduledAtLocal()?->format('M j g:i A').' ('.$p->timezone.')';
             })->implode('; ');
 
-            return redirect()->route('posts.index', ['tab' => 'scheduled'])
-                ->with('status', 'Queued '.$posts->count().' '.str('post')->plural($posts->count()).': '.$summary.'.');
+            $pending = $posts->contains(fn (Post $p) => $p->status === PostStatus::PendingApproval);
+
+            return redirect()->route('posts.index', ['tab' => $pending ? 'pending_approval' : 'scheduled'])
+                ->with('status', 'Queued '.$posts->count().' '.str('post')->plural($posts->count()).': '.$summary.'.'
+                    .($pending ? ' Sent for approval.' : ''));
         }
 
         $post = $composer->save(
@@ -170,6 +213,13 @@ class PostController extends Controller
             scheduledAtLocal: $data['scheduled_at'] ?? null,
             timezone: $data['timezone'],
         );
+
+        if ($post->status === PostStatus::PendingApproval) {
+            return redirect()->route('posts.index', ['tab' => 'pending_approval'])
+                ->with('status', 'Sent for approval'.($post->scheduledAtLocal() && $request->action() === PostWorkflow::ACTION_SCHEDULE
+                    ? ' (scheduled for '.$post->scheduledAtLocal()->format('M j, Y g:i A').' '.$post->timezone.').'
+                    : '.'));
+        }
 
         return match ($request->action()) {
             PostWorkflow::ACTION_DRAFT => redirect()->route('posts.edit', $post)->with('status', 'Draft saved.'),
@@ -201,8 +251,11 @@ class PostController extends Controller
                     'error' => $t->error,
                     'url' => $t->url,
                 ])->values(),
-                'media' => $post->media->map(fn (Media $m) => $this->mediaPayload($m))->values(),
+                'media' => $post->media->map(fn (Media $m) => $this->presenter->media($m))->values(),
             ],
+            'thread' => $post === null ? [] : $this->presenter->thread($post, $this->role($request)),
+            // Composer hint: which channel picks send the post for approval.
+            'approval' => $this->approvalHint($request),
             'channels' => Channel::query()->orderBy('name')->get()->map(fn (Channel $c) => [
                 'id' => $c->id,
                 'provider' => $c->provider->value,
@@ -213,13 +266,28 @@ class PostController extends Controller
                 'limits' => $validator->limitsFor($c)->toArray(),
             ])->values(),
             'library' => Media::query()->latest()->limit(60)->get()
-                ->map(fn (Media $m) => $this->mediaPayload($m))->values(),
+                ->map(fn (Media $m) => $this->presenter->media($m))->values(),
             'timezone' => $post?->timezone ?? ($request->user()->timezone ?: 'UTC'),
             'uploadedMediaId' => $request->session()->get('uploaded_media_id'),
             'accept' => collect(config('media.types'))->pluck('mimes')->flatten()->implode(','),
             'prefill' => $post === null ? $this->prefill($request) : null,
             'status' => $request->session()->get('status'),
         ]);
+    }
+
+    /**
+     * @return array{applies: bool, channel_ids: array<int, int>}
+     */
+    protected function approvalHint(Request $request): array
+    {
+        $workspace = app(CurrentWorkspace::class)->get();
+        $settings = ApprovalSettings::fromWorkspace($workspace);
+
+        return [
+            // An empty channel list means every channel.
+            'applies' => app(PostWorkflow::class)->appliesToUser($workspace, $request->user()),
+            'channel_ids' => $settings->channelIds,
+        ];
     }
 
     /**
@@ -251,33 +319,5 @@ class PostController extends Controller
             'scheduled_at' => $at,
             'timezone' => is_string($timezone) && in_array($timezone, timezone_identifiers_list(), true) ? $timezone : null,
         ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function mediaPayload(Media $m): array
-    {
-        $removed = $m->trashed();
-
-        return [
-            'id' => $m->id,
-            'name' => $m->original_name,
-            'type' => $m->type->value,
-            'size' => $m->size,
-            'width' => $m->width,
-            'height' => $m->height,
-            'duration' => $m->duration,
-            'status' => $m->status->value,
-            'url' => $removed ? null : $m->url(),
-            'thumb_url' => $removed ? null : $this->thumbUrl($m),
-            'expires_at' => $m->expires_at?->toIso8601String(),
-            'removed' => $removed,
-        ];
-    }
-
-    protected function thumbUrl(Media $m): ?string
-    {
-        return $m->url($m->type === MediaType::Image ? 'thumb' : 'thumbnail') ?? ($m->type === MediaType::Image ? $m->url() : null);
     }
 }

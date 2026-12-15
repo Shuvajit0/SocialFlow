@@ -4,6 +4,8 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ChannelSettingsController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\PostApprovalController;
+use App\Http\Controllers\PostCommentController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PostMediaController;
 use App\Http\Controllers\Team\CurrentWorkspaceController;
@@ -11,6 +13,7 @@ use App\Http\Controllers\Team\InvitationAcceptController;
 use App\Http\Controllers\Team\InvitationController;
 use App\Http\Controllers\Team\MemberController;
 use App\Http\Controllers\Team\WorkspaceController;
+use App\Http\Controllers\WorkspaceSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -36,36 +39,48 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('workspace')->group(function () {
         Route::inertia('dashboard', 'dashboard')->name('dashboard');
 
-        Route::get('channels', [ChannelController::class, 'index'])->name('channels.index');
-        Route::post('channels/connect/{provider}', [ChannelController::class, 'connect'])->name('channels.connect');
-        Route::get('channels/callback/{provider}', [ChannelController::class, 'callback'])->name('channels.callback');
-        Route::get('channels/{channel}/settings', [ChannelSettingsController::class, 'show'])->name('channels.settings');
-        Route::post('channels/{channel}/time-slots', [ChannelSettingsController::class, 'storeSlot'])->name('channels.time-slots.store');
-        Route::delete('channels/{channel}/time-slots/{timeSlot}', [ChannelSettingsController::class, 'destroySlot'])
-            ->scopeBindings()
-            ->name('channels.time-slots.destroy');
+        // Channels, media and team: not for clients.
+        Route::middleware('workspace.tools')->group(function () {
+            Route::get('channels', [ChannelController::class, 'index'])->name('channels.index');
+            Route::post('channels/connect/{provider}', [ChannelController::class, 'connect'])->name('channels.connect');
+            Route::get('channels/callback/{provider}', [ChannelController::class, 'callback'])->name('channels.callback');
+            Route::get('channels/{channel}/settings', [ChannelSettingsController::class, 'show'])->name('channels.settings');
+            Route::post('channels/{channel}/time-slots', [ChannelSettingsController::class, 'storeSlot'])->name('channels.time-slots.store');
+            Route::delete('channels/{channel}/time-slots/{timeSlot}', [ChannelSettingsController::class, 'destroySlot'])
+                ->scopeBindings()
+                ->name('channels.time-slots.destroy');
+
+            Route::get('media', [MediaController::class, 'index'])->name('media.index');
+            Route::post('media', [MediaController::class, 'store'])->name('media.store');
+            Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
+
+            Route::get('members', [MemberController::class, 'index'])->name('members.index');
+            Route::patch('members/{member}', [MemberController::class, 'update'])->name('members.update');
+            Route::delete('members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
+            Route::post('invitations', [InvitationController::class, 'store'])->name('invitations.store');
+            Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
+
+            Route::post('posts/{post}/media', [PostMediaController::class, 'store'])->name('posts.media.store');
+            Route::delete('posts/{post}/media/{media}', [PostMediaController::class, 'destroy'])->name('posts.media.destroy');
+
+            Route::get('workspace/settings', [WorkspaceSettingsController::class, 'edit'])->name('workspace-settings.edit');
+            Route::put('workspace/settings', [WorkspaceSettingsController::class, 'update'])->name('workspace-settings.update');
+        });
 
         Route::get('calendar', [CalendarController::class, 'index'])->name('calendar');
-
-        Route::get('media', [MediaController::class, 'index'])->name('media.index');
-        Route::post('media', [MediaController::class, 'store'])->name('media.store');
-        Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
 
         Route::get('posts', [PostController::class, 'index'])->name('posts.index');
         Route::get('posts/create', [PostController::class, 'create'])->name('posts.create');
         Route::post('posts', [PostController::class, 'store'])->name('posts.store');
+        Route::get('posts/{post}', [PostController::class, 'show'])->whereNumber('post')->name('posts.show');
         Route::get('posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');
         Route::put('posts/{post}', [PostController::class, 'update'])->name('posts.update');
         Route::patch('posts/{post}/schedule', [PostController::class, 'reschedule'])->name('posts.reschedule');
+        Route::post('posts/{post}/comments', [PostCommentController::class, 'store'])->name('posts.comments.store');
 
-        Route::get('members', [MemberController::class, 'index'])->name('members.index');
-        Route::patch('members/{member}', [MemberController::class, 'update'])->name('members.update');
-        Route::delete('members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
-        Route::post('invitations', [InvitationController::class, 'store'])->name('invitations.store');
-        Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
-
-        Route::post('posts/{post}/media', [PostMediaController::class, 'store'])->name('posts.media.store');
-        Route::delete('posts/{post}/media/{media}', [PostMediaController::class, 'destroy'])->name('posts.media.destroy');
+        Route::get('approvals', [PostApprovalController::class, 'index'])->name('approvals.index');
+        Route::post('posts/{post}/approve', [PostApprovalController::class, 'approve'])->name('posts.approve');
+        Route::post('posts/{post}/reject', [PostApprovalController::class, 'reject'])->name('posts.reject');
     });
 });
 

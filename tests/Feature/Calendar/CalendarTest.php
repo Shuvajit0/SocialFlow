@@ -89,16 +89,20 @@ it('lets editors drag only posts that are still editable', function () {
         });
 });
 
-it('makes every chip non-draggable for roles that cannot edit', function (WorkspaceRole $role) {
+it('makes every chip non-draggable for roles that cannot edit', function (WorkspaceRole $role, int $visible) {
     postOn([$this->facebook], PostStatus::Scheduled, '2027-03-12 10:00:00');
     postOn([$this->facebook], PostStatus::Draft, '2027-03-13 10:00:00');
     postOn([$this->facebook], PostStatus::Failed, '2027-03-09 10:00:00');
 
     $this->actingAs(memberOf($this->workspace, $role))
         ->get(route('calendar'))
-        ->assertInertia(function (Assert $page) {
-            $page->where('canEdit', false)->has('posts', 3);
+        ->assertInertia(function (Assert $page) use ($visible) {
+            $page->where('canEdit', false)->has('posts', $visible);
 
             expect(collect($page->toArray()['props']['posts'])->pluck('draggable')->unique()->all())->toBe([false]);
         });
-})->with([WorkspaceRole::Approver, WorkspaceRole::Client]);
+})->with([
+    'approver' => [WorkspaceRole::Approver, 3],
+    // Clients never see drafts.
+    'client' => [WorkspaceRole::Client, 2],
+]);

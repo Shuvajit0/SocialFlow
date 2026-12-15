@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\ApprovalAction;
 use App\Enums\PostStatus;
 use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
 use App\Jobs\ProcessMedia;
 use App\Jobs\PublishToChannel;
+use App\Models\Approval;
 use App\Models\Channel;
 use App\Models\Media;
 use App\Models\Post;
@@ -14,6 +16,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Services\Social\FakeProviderState;
+use App\Support\ApprovalSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
@@ -265,4 +268,41 @@ function teamWorkspace(string $plan = 'pro'): array
     $workspace = Workspace::factory()->ownedBy($owner)->create(['plan' => $plan]);
 
     return [$workspace, $owner->fresh()];
+}
+
+/*
+|--------------------------------------------------------------------------
+| Approval helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Store approval settings on the workspace (docs/PLAN.md approval workflow).
+ *
+ * @param  array<int, Channel>  $channels  only these channels need approval (empty = all)
+ */
+function requireApproval(Workspace $workspace, bool $adminsBypass = true, array $channels = [], bool $allowSelfApproval = false): void
+{
+    (new ApprovalSettings(
+        required: true,
+        channelIds: array_map(fn (Channel $c) => $c->id, $channels),
+        adminsBypass: $adminsBypass,
+        allowSelfApproval: $allowSelfApproval,
+    ))->saveTo($workspace->fresh());
+}
+
+/**
+ * A post waiting for approval, submitted by $submitter (history row included).
+ *
+ * @param  array<int, Channel>  $channels
+ */
+function pendingPost(array $channels, User $submitter, DateTimeInterface|string|null $at = null, array $attributes = []): Post
+{
+    $post = postOn($channels, PostStatus::PendingApproval, $at ?? now()->addDay(), ['author_id' => $submitter->id, ...$attributes]);
+
+    $approval = new Approval(['post_id' => $post->id, 'user_id' => $submitter->id, 'action' => ApprovalAction::Submitted]);
+    $approval->workspace_id = $post->workspace_id;
+    $approval->save();
+
+    return $post;
 }

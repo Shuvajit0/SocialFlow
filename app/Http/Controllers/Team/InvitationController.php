@@ -41,7 +41,7 @@ class InvitationController extends Controller
             throw ValidationException::withMessages(['email' => 'This person is already a member.']);
         }
 
-        $limits->assertCanInvite($workspace, $email);
+        $limits->assertCanInvite($workspace, $email, $role);
         $this->ensureNotRateLimited($workspace->id, $user->id);
 
         [$invitation, $token] = WorkspaceInvitation::issue($workspace, $email, $role, $user);

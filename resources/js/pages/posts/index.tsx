@@ -5,7 +5,7 @@ import Heading from '@/components/heading';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { statusStyle } from '@/lib/post-status';
+import { statusLabel, statusStyle } from '@/lib/post-status';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/posts';
 import type { PostStatus, TargetStatus } from '@/types/posts';
@@ -43,6 +43,7 @@ type Paginated<T> = {
 const tabLabel: Record<string, string> = {
     all: 'All',
     draft: 'Drafts',
+    pending_approval: 'Needs approval',
     scheduled: 'Scheduled',
     published: 'Published',
     failed: 'Failed',
@@ -193,7 +194,7 @@ export default function Posts({
                                                 statusStyle[post.status],
                                             )}
                                         >
-                                            {post.status.replace('_', ' ')}
+                                            {statusLabel[post.status]}
                                         </Badge>
                                         {post.group_uuid && (
                                             <Badge
@@ -281,7 +282,7 @@ export default function Posts({
                                             size="sm"
                                         >
                                             <Link
-                                                href={PostController.edit.url(
+                                                href={PostController.show.url(
                                                     post.id,
                                                 )}
                                             >

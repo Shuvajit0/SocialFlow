@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PostSource;
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
+use App\Enums\WorkspaceRole;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Observers\PostObserver;
 use Carbon\CarbonImmutable;
@@ -12,6 +13,7 @@ use Database\Factories\PostFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -127,6 +129,72 @@ class Post extends Model
     public function targets(): HasMany
     {
         return $this->hasMany(PostTarget::class);
+    }
+
+    /**
+     * Approval history, oldest first.
+     *
+     * @return HasMany<Approval, $this>
+     */
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(Approval::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<PostComment, $this>
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(PostComment::class)->orderBy('id');
+    }
+
+    /**
+     * Posts the user may see in the current workspace: clients never see drafts.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeVisibleTo(Builder $query, ?WorkspaceRole $role): void
+    {
+        if ($role === WorkspaceRole::Client) {
+            $query->where($this->qualifyColumn('status'), '!=', PostStatus::Draft->value);
+        }
+    }
+
+    public function isVisibleTo(?WorkspaceRole $role): bool
+    {
+        return $role !== WorkspaceRole::Client || $this->status !== PostStatus::Draft;
+    }
+
+    /**
+     * Optimistic-lock token for approve / reject. Built from updated_at plus
+     * everything an approver reviews (status, time, text, targets, media), so
+     * it also changes when an edit lands within the same second or only
+     * touches targets or media (which does not bump the post's updated_at).
+     */
+    public function version(): string
+    {
+        $targets = DB::table('post_targets')
+            ->where('post_id', $this->getKey())
+            ->orderBy('channel_id')
+            ->get(['channel_id', 'override_content'])
+            ->map(fn (object $t) => $t->channel_id.':'.($t->override_content ?? ''))
+            ->implode("\x1f");
+
+        $media = DB::table('media_post')
+            ->where('post_id', $this->getKey())
+            ->orderBy('order')
+            ->pluck('media_id')
+            ->implode(',');
+
+        return substr(hash('sha256', implode("\x1e", [
+            (string) $this->getRawOriginal('updated_at'),
+            $this->status->value,
+            (string) $this->getRawOriginal('scheduled_at'),
+            $this->content,
+            $targets,
+            $media,
+        ])), 0, 32);
     }
 
     /**

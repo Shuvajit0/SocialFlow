@@ -7,6 +7,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 it('switches to a workspace the user belongs to', function () {
     $user = User::factory()->withWorkspace()->create();
+    // Fixed names: the switcher sorts by name.
+    $user->currentWorkspace->update(['name' => 'Zeta Studio']);
     $other = Workspace::factory()->create(['name' => 'Client Co']);
     $other->addMember($user, WorkspaceRole::Editor);
 

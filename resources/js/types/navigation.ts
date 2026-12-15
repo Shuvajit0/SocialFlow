@@ -11,4 +11,7 @@ export type NavItem = {
     href: NonNullable<InertiaLinkProps['href']>;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    /** Count shown next to the item (hidden when 0 or missing). */
+    badge?: number | null;
+    testId?: string;
 };

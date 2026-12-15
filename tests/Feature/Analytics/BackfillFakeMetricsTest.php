@@ -123,6 +123,30 @@ it('fills the dashboard, and its fair comparison stays near 0% while the naive o
         ->and($naiveChange)->toBeLessThan($fairChange - 3);
 })->with([7, 30]);
 
+it('gives follower growth that differs between periods, so its % change is not 0', function (int $days) {
+    $this->artisan('metrics:backfill-fake', ['--days' => 180])->assertSuccessful();
+
+    $this->actingAs($this->owner)->get(route('dashboard', ['range' => $days]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('analytics.kpis.follower_growth.value', fn ($v) => $v > 0)
+            ->where('analytics.kpis.follower_growth.previous', fn ($v) => $v > 0)
+            ->where('analytics.kpis.follower_growth', fn ($kpi) => $kpi['value'] !== $kpi['previous']
+                && $kpi['change'] !== null && abs($kpi['change']) > 0.01));
+})->with([7, 30, 90]);
+
+it('never lets fake followers shrink, while the daily gain varies', function () {
+    $provider = fakeProviderFor(SocialProvider::Facebook);
+    $channel = $this->channels[0];
+
+    $followers = collect(range(0, 120))
+        ->map(fn (int $d) => $provider->channelMetricsOn($channel, now()->subDays(120 - $d))->followers);
+    $gains = $followers->sliding(2)->map(fn ($pair) => $pair->last() - $pair->first())->values();
+
+    expect($gains->min())->toBeGreaterThanOrEqual(0)
+        ->and($gains->max())->toBeGreaterThan($gains->min() + 1);
+});
+
 it('marks the posts it made', function () {
     $this->artisan('metrics:backfill-fake', ['--days' => 5])->assertSuccessful();
 

@@ -11,6 +11,29 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const reach = (page: Page) => page.getByTestId('kpi-reach-value');
 
+/**
+ * Both trend charts end with a tick for the last day of the range, fully
+ * inside the chart (not clipped at the right edge).
+ */
+async function lastDayLabelled(page: Page): Promise<void> {
+    const label = (await page.getByTestId('range-label').textContent()) ?? '';
+    const lastDay = label.split('–')[1].trim().split(' (')[0]; // "Dec 15"
+
+    for (const id of ['chart-reach', 'chart-engagement']) {
+        const chart = page.getByTestId(id);
+        const ticks = chart.locator('.recharts-xAxis-tick-labels text');
+        await expect(ticks.last()).toHaveText(lastDay);
+
+        const tick = await ticks.last().boundingBox();
+        const svg = await chart
+            .locator('svg.recharts-surface')
+            .first()
+            .boundingBox();
+        expect(tick && svg).toBeTruthy();
+        expect(tick!.x + tick!.width).toBeLessThanOrEqual(svg!.x + svg!.width);
+    }
+}
+
 async function chartsRendered(page: Page): Promise<void> {
     // Lazy chunk loaded and drawn.
     for (const id of ['chart-reach', 'chart-engagement', 'chart-platforms']) {
@@ -42,6 +65,16 @@ test('dashboard shows backfilled analytics and the numbers follow the range and 
     await expect(page.getByTestId('kpi-engagement-value')).toHaveText(
         /^\d+\.\d{2}%$/,
     );
+    // The rate's change is in percentage points; the others are relative %.
+    await expect(page.getByTestId('kpi-engagement-change')).toHaveText(
+        /^[+−]?\d+\.\d{2} pp/,
+    );
+    await expect(page.getByTestId('kpi-reach-change')).toHaveText(
+        /^[+−]?\d+\.\d%/,
+    );
+    await expect(page.getByTestId('kpi-followers-change')).not.toHaveText(
+        /^0\.0%/,
+    );
     await expect(page.getByTestId('comparison-note')).toContainText(
         'as it looked 30 days ago',
     );
@@ -50,6 +83,7 @@ test('dashboard shows backfilled analytics and the numbers follow the range and 
         page.getByTestId('platform-table').locator('tbody tr'),
     ).toHaveCount(3);
     await chartsRendered(page);
+    await lastDayLabelled(page);
 
     await page.screenshot({
         path: `${SCREENSHOTS}/analytics-dashboard-30d.png`,
@@ -66,6 +100,10 @@ test('dashboard shows backfilled analytics and the numbers follow the range and 
     );
     await expect(reach(page)).not.toHaveText(reach30 ?? '');
     await chartsRendered(page);
+    await lastDayLabelled(page);
+    await expect(page.getByTestId('kpi-followers-change')).not.toHaveText(
+        /^0\.0%/,
+    );
     const reach7 = await reach(page).textContent();
 
     await page.screenshot({
@@ -77,6 +115,11 @@ test('dashboard shows backfilled analytics and the numbers follow the range and 
     await page.getByRole('radio', { name: '90 days' }).click();
     await expect(page).toHaveURL(/[?&]range=90(&|$)/);
     await expect(reach(page)).not.toHaveText(reach7 ?? '');
+    await lastDayLabelled(page);
+    await page.screenshot({
+        path: `${SCREENSHOTS}/analytics-dashboard-90d.png`,
+        fullPage: true,
+    });
     const toNumber = (s: string | null) => Number((s ?? '').replace(/,/g, ''));
     expect(toNumber(await reach(page).textContent())).toBeGreaterThan(
         toNumber(reach7),

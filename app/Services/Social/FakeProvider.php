@@ -182,7 +182,9 @@ class FakeProvider implements SocialProvider
 
     /**
      * Deterministic account metrics of a channel on a (UTC) day. Followers
-     * grow slowly and never shrink; impressions vary day to day.
+     * never shrink, but the daily gain varies: it swings around the channel's
+     * average on a channel-specific cycle (9 to 34 days), so two periods of
+     * the same length gain different amounts. Impressions vary day to day.
      */
     public function channelMetricsOn(Channel $channel, CarbonInterface $day): ChannelMetrics
     {
@@ -190,9 +192,17 @@ class FakeProvider implements SocialProvider
         $days = max(0, (int) CarbonImmutable::parse(self::FOLLOWERS_EPOCH, 'UTC')->diffInDays($date->startOfDay(), false));
 
         $base = 500 + self::noise("followers:{$channel->id}") * 19_500;
-        // 0.1% to 0.5% of the base per day.
+        // On average 0.1% to 0.5% of the base per day.
         $daily = $base * (0.001 + 0.004 * self::noise("followers-growth:{$channel->id}"));
-        $followers = (int) floor($base + $daily * $days);
+
+        // Daily gain = daily × (1 + A·sin(2πd/P + φ)), A < 1 so it stays positive.
+        // Its running total has a closed form, so no loop over the days.
+        $amplitude = 0.5 + 0.4 * self::noise("followers-amplitude:{$channel->id}");
+        $period = 9 + 25 * self::noise("followers-period:{$channel->id}");
+        $phase = 2 * M_PI * self::noise("followers-phase:{$channel->id}");
+        $wobble = $amplitude * $period / (2 * M_PI) * (cos($phase) - cos(2 * M_PI * $days / $period + $phase));
+
+        $followers = (int) floor($base + $daily * ($days + $wobble));
         $impressions = (int) round($followers * (0.4 + 0.8 * self::noise("impressions:{$channel->id}:{$date->toDateString()}")));
 
         return new ChannelMetrics($followers, $impressions, $date);

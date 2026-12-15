@@ -58,4 +58,17 @@ final class MetricMath
 
         return ($current - $previous) / abs($previous) * 100;
     }
+
+    /**
+     * Change of a rate in percentage points: 0.0352 → 0.0357 is +0.05 pp.
+     * Used for the engagement rate, where a relative % of a % confuses.
+     */
+    public static function percentagePointChange(?float $current, ?float $previous): ?float
+    {
+        if ($current === null || $previous === null) {
+            return null;
+        }
+
+        return ($current - $previous) * 100;
+    }
 }

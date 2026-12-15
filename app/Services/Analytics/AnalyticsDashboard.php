@@ -48,7 +48,8 @@ class AnalyticsDashboard
             'kpis' => [
                 'reach' => $this->kpi($totals['reach'], $previousTotals['reach']),
                 'impressions' => $this->kpi($totals['impressions'], $previousTotals['impressions']),
-                'engagement_rate' => $this->kpi($totals['engagement_rate'], $previousTotals['engagement_rate']),
+                // A rate: its change is in percentage points, not relative %.
+                'engagement_rate' => $this->kpi($totals['engagement_rate'], $previousTotals['engagement_rate'], pointChange: true),
                 'follower_growth' => $this->kpi($followers, $previousFollowers),
             ],
             'posts' => $totals['posts'],
@@ -166,14 +167,20 @@ class AnalyticsDashboard
     }
 
     /**
-     * @return array{value: int|float|null, previous: int|float|null, change: float|null}
+     * `change` is relative % (change_unit "percent"), or percentage points
+     * (change_unit "pp") for a rate.
+     *
+     * @return array{value: int|float|null, previous: int|float|null, change: float|null, change_unit: string}
      */
-    protected function kpi(int|float|null $value, int|float|null $previous): array
+    protected function kpi(int|float|null $value, int|float|null $previous, bool $pointChange = false): array
     {
         return [
             'value' => $value,
             'previous' => $previous,
-            'change' => MetricMath::percentChange($value, $previous),
+            'change' => $pointChange
+                ? MetricMath::percentagePointChange($value === null ? null : (float) $value, $previous === null ? null : (float) $previous)
+                : MetricMath::percentChange($value, $previous),
+            'change_unit' => $pointChange ? 'pp' : 'percent',
         ];
     }
 

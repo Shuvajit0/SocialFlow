@@ -4,6 +4,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ChannelSettingsController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostApprovalController;
 use App\Http\Controllers\PostCommentController;
 use App\Http\Controllers\PostController;
@@ -35,9 +36,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('workspaces', [WorkspaceController::class, 'store'])->name('workspaces.store');
     Route::put('current-workspace', [CurrentWorkspaceController::class, 'update'])->name('current-workspace.update');
 
+    // Notifications span every workspace of the user: no `workspace` middleware
+    // for the JSON endpoints and the opener (it switches workspace itself).
+    Route::get('notifications/summary', [NotificationController::class, 'summary'])->name('notifications.summary');
+    Route::get('notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+
     // Everything that needs a tenant goes inside the `workspace` group.
     Route::middleware('workspace')->group(function () {
         Route::inertia('dashboard', 'dashboard')->name('dashboard');
+        Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
 
         // Channels, media and team: not for clients.
         Route::middleware('workspace.tools')->group(function () {

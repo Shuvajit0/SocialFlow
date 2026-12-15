@@ -19,4 +19,17 @@ enum SocialProvider: string
     {
         return 'publish-'.$this->value;
     }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Facebook => 'Facebook',
+            self::Instagram => 'Instagram',
+            self::LinkedIn => 'LinkedIn',
+            self::X => 'X',
+            self::YouTube => 'YouTube',
+            self::Pinterest => 'Pinterest',
+            self::TikTok => 'TikTok',
+        };
+    }
 }

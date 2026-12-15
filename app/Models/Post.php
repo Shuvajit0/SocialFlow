@@ -6,6 +6,7 @@ use App\Enums\PostSource;
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Enums\WorkspaceRole;
+use App\Events\PostPublishFailed;
 use App\Models\Concerns\BelongsToWorkspace;
 use App\Observers\PostObserver;
 use Carbon\CarbonImmutable;
@@ -204,10 +205,14 @@ class Post extends Model
      * - all done (published/failed), mixed -> partially_published
      * - all failed -> failed
      * - anything queued / publishing / unknown -> stays publishing
+     *
+     * Moving into failed / partially_published fires PostPublishFailed (once).
      */
     public function refreshPublishStatus(): PostStatus
     {
-        $status = DB::transaction(function (): PostStatus {
+        $previous = null;
+
+        $status = DB::transaction(function () use (&$previous): PostStatus {
             /** @var Post|null $post */
             $post = static::acrossWorkspaces()->lockForUpdate()->find($this->getKey());
 
@@ -225,6 +230,7 @@ class Post extends Model
                 return $post->status;
             }
 
+            $previous = $post->status;
             $published = $statuses->filter(fn (PostTargetStatus $s) => $s === PostTargetStatus::Published)->count();
             $allDone = $statuses->every(fn (PostTargetStatus $s) => $s->isTerminal());
 
@@ -241,6 +247,10 @@ class Post extends Model
 
         $this->status = $status;
         $this->syncOriginalAttribute('status');
+
+        if ($previous !== null && $previous !== $status && in_array($status, [PostStatus::Failed, PostStatus::PartiallyPublished], true)) {
+            PostPublishFailed::dispatch($this, $status);
+        }
 
         return $status;
     }

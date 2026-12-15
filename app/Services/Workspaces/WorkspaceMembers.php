@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  *
  * - the billing owner (workspaces.owner_id) is never demoted or removed,
  * - a workspace always keeps at least one owner,
- * - members never exceed the plan's seats.
+ * - members never exceed the plan's seats, clients never exceed max_clients.
  */
 class WorkspaceMembers
 {
@@ -37,6 +37,13 @@ class WorkspaceMembers
 
             if ($current === WorkspaceRole::Owner && $role !== WorkspaceRole::Owner) {
                 $this->guardLastOwner($workspace, 'role');
+            }
+
+            // Clients and the other roles are counted separately (max_clients vs seats).
+            $toClient = $role === WorkspaceRole::Client;
+
+            if ($toClient !== ($current === WorkspaceRole::Client) && ! $this->limits->canAddMember($workspace, $role)) {
+                throw ValidationException::withMessages(['role' => $this->limits->limitMessage($workspace, $role)]);
             }
 
             $workspace->users()->updateExistingPivot($member->id, ['role' => $role->value]);
@@ -99,8 +106,9 @@ class WorkspaceMembers
                 $this->fail("This invitation was sent to {$invitation->email}.");
             }
 
-            if (! $this->limits->canAddMember($workspace)) {
-                $this->fail("{$workspace->name} has no free seats on its plan. Ask an owner to upgrade, then try again.");
+            if (! $this->limits->canAddMember($workspace, $invitation->role)) {
+                $what = $invitation->role === WorkspaceRole::Client ? 'client slots' : 'seats';
+                $this->fail("{$workspace->name} has no free {$what} on its plan. Ask an owner to upgrade, then try again.");
             }
 
             $workspace->addMember($user, $invitation->role);

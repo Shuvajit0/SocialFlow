@@ -14,6 +14,8 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             currentWorkspace: CurrentWorkspace | null;
             workspaces: WorkspaceSummary[];
+            /** Posts waiting for approval; null when the user can't approve. */
+            pendingApprovals: number | null;
             [key: string]: unknown;
         };
     }

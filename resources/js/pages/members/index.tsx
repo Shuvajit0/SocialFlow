@@ -1,5 +1,6 @@
 import { Form, Head, router } from '@inertiajs/react';
 import { Check, Copy, Trash2, UserPlus } from 'lucide-react';
+import { useState } from 'react';
 import InvitationController from '@/actions/App/Http/Controllers/Team/InvitationController';
 import MemberController from '@/actions/App/Http/Controllers/Team/MemberController';
 import Heading from '@/components/heading';
@@ -64,6 +65,7 @@ export default function Members({
     canManage,
     assignableRoles,
     seats,
+    clients,
     inviteUrl,
 }: {
     members: Member[];
@@ -71,9 +73,13 @@ export default function Members({
     canManage: boolean;
     assignableRoles: WorkspaceRole[];
     seats: Seats;
+    clients: Seats;
     inviteUrl: string | null;
 }) {
     const [copied, copy] = useClipboard();
+    const [inviteRole, setInviteRole] = useState<WorkspaceRole>('editor');
+    // Clients have their own limit (max_clients) and never use a seat.
+    const limit = inviteRole === 'client' ? clients : seats;
 
     const changeRole = (member: Member, role: string) =>
         router.patch(
@@ -104,14 +110,18 @@ export default function Members({
                         title="Team"
                         description="People in this workspace and what they can do."
                     />
-                    <p
-                        className="text-sm text-muted-foreground"
-                        data-testid="seats"
-                    >
-                        {seats.max === null
-                            ? `${seats.used} seats used · Unlimited`
-                            : `${seats.used} / ${seats.max} seats used`}
-                    </p>
+                    <div className="text-right text-sm text-muted-foreground">
+                        <p data-testid="seats">
+                            {seats.max === null
+                                ? `${seats.used} seats used · Unlimited`
+                                : `${seats.used} / ${seats.max} seats used`}
+                        </p>
+                        <p data-testid="clients">
+                            {clients.max === null
+                                ? `${clients.used} clients · Unlimited`
+                                : `${clients.used} / ${clients.max} clients`}
+                        </p>
+                    </div>
                 </div>
 
                 {inviteUrl && (
@@ -219,12 +229,12 @@ export default function Members({
                 {canManage && (
                     <section className="space-y-3">
                         <h2 className="text-sm font-medium">Invite someone</h2>
-                        {!seats.canInvite && (
+                        {!limit.canInvite && (
                             <p
                                 className="text-sm text-amber-700 dark:text-amber-400"
                                 role="alert"
                             >
-                                {seats.message}
+                                {limit.message}
                             </p>
                         )}
                         <Form
@@ -235,10 +245,7 @@ export default function Members({
                         >
                             {({ processing, errors }) => (
                                 <>
-                                    <fieldset
-                                        disabled={!seats.canInvite}
-                                        className="contents"
-                                    >
+                                    <fieldset className="contents">
                                         <div className="grid gap-1">
                                             <Label htmlFor="invite-email">
                                                 Email
@@ -248,6 +255,7 @@ export default function Members({
                                                 name="email"
                                                 type="email"
                                                 required
+                                                disabled={!limit.canInvite}
                                                 className="w-72"
                                                 placeholder="teammate@example.com"
                                             />
@@ -259,7 +267,13 @@ export default function Members({
                                             <select
                                                 id="invite-role"
                                                 name="role"
-                                                defaultValue="editor"
+                                                value={inviteRole}
+                                                onChange={(e) =>
+                                                    setInviteRole(
+                                                        e.target
+                                                            .value as WorkspaceRole,
+                                                    )
+                                                }
                                                 className={selectClass}
                                             >
                                                 {assignableRoles.map((role) => (
@@ -274,7 +288,9 @@ export default function Members({
                                         </div>
                                         <Button
                                             type="submit"
-                                            disabled={processing}
+                                            disabled={
+                                                processing || !limit.canInvite
+                                            }
                                         >
                                             <UserPlus /> Send invite
                                         </Button>

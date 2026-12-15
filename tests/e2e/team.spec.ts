@@ -12,9 +12,10 @@ test('invite a teammate, who accepts and can switch between both workspaces', as
     browser,
     baseURL,
 }) => {
-    // 1. The owner invites the teammate as an editor.
+    // 1. The owner invites the teammate as an editor (the seeded editor and
+    //    approver already use two seats).
     await page.goto('/members');
-    await expect(page.getByTestId('seats')).toHaveText('0 / 15 seats used');
+    await expect(page.getByTestId('seats')).toHaveText('2 / 15 seats used');
     await page.getByLabel('Email').fill(TEAMMATE.email);
     await page.getByLabel('Role', { exact: true }).selectOption('editor');
     await page.getByRole('button', { name: 'Send invite' }).click();
@@ -28,7 +29,7 @@ test('invite a teammate, who accepts and can switch between both workspaces', as
     await expect(
         page.getByTestId('invitation-list').getByText(TEAMMATE.email),
     ).toBeVisible();
-    await expect(page.getByTestId('seats')).toHaveText('1 / 15 seats used');
+    await expect(page.getByTestId('seats')).toHaveText('3 / 15 seats used');
     await page.screenshot({
         path: `${SCREENSHOTS}/team-invite-sent.png`,
         fullPage: true,
@@ -80,7 +81,7 @@ test('invite a teammate, who accepts and can switch between both workspaces', as
     await expect(row).toBeVisible();
     await expect(row.getByRole('combobox')).toHaveValue('editor');
     await expect(page.getByTestId('invitation-list')).toHaveCount(0);
-    await expect(page.getByTestId('seats')).toHaveText('1 / 15 seats used');
+    await expect(page.getByTestId('seats')).toHaveText('3 / 15 seats used');
     await expect(
         page
             .locator('[data-member-email="e2e@example.com"]')

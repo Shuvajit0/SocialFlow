@@ -2,6 +2,7 @@
 
 namespace App\Services\Plans;
 
+use App\Enums\WorkspaceRole;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use Illuminate\Validation\ValidationException;
@@ -37,34 +38,67 @@ class PlanLimits
     }
 
     /**
-     * Members other than the workspace owner (any role, so promoting someone
-     * to owner does not free a seat).
+     * Client (guest) members allowed; null = unlimited. Clients never use a seat.
+     */
+    public function maxClients(Workspace $workspace): ?int
+    {
+        $plan = $this->plan($workspace);
+
+        if (! array_key_exists('max_clients', $plan)) {
+            return 0;
+        }
+
+        return $plan['max_clients'] === null ? null : (int) $plan['max_clients'];
+    }
+
+    /**
+     * Members other than the workspace owner and clients (any other role, so
+     * promoting someone to owner does not free a seat).
      */
     public function membersUsingSeats(Workspace $workspace): int
     {
-        return $workspace->users()->whereKeyNot($workspace->owner_id)->count();
+        return $workspace->users()
+            ->whereKeyNot($workspace->owner_id)
+            ->wherePivot('role', '!=', WorkspaceRole::Client->value)
+            ->count();
+    }
+
+    public function clientMembers(Workspace $workspace): int
+    {
+        return $workspace->users()
+            ->whereKeyNot($workspace->owner_id)
+            ->wherePivot('role', WorkspaceRole::Client->value)
+            ->count();
     }
 
     /**
-     * Members using a seat plus pending (unexpired) invitations of any role.
+     * Members using a seat plus pending (unexpired) non-client invitations.
      */
     public function seatsUsed(Workspace $workspace, ?string $exceptEmail = null): int
     {
-        $pending = WorkspaceInvitation::acrossWorkspaces()
-            ->where('workspace_id', $workspace->id)
-            ->pending()
-            ->when($exceptEmail !== null, fn ($q) => $q->where('email', '!=', WorkspaceInvitation::normalizeEmail($exceptEmail)))
-            ->count();
-
-        return $this->membersUsingSeats($workspace) + $pending;
+        return $this->membersUsingSeats($workspace) + $this->pendingInvitations($workspace, false, $exceptEmail);
     }
 
     /**
-     * Can one more invitation be sent? A re-invite of $email replaces its
-     * pending invitation, so that one is not counted.
+     * Client members plus pending client invitations.
      */
-    public function canInvite(Workspace $workspace, ?string $email = null): bool
+    public function clientsUsed(Workspace $workspace, ?string $exceptEmail = null): int
     {
+        return $this->clientMembers($workspace) + $this->pendingInvitations($workspace, true, $exceptEmail);
+    }
+
+    /**
+     * Can one more invitation for this role be sent? A re-invite of $email
+     * replaces its pending invitation, so that one is not counted.
+     */
+    public function canInvite(Workspace $workspace, ?string $email = null, WorkspaceRole $role = WorkspaceRole::Editor): bool
+    {
+        if ($role === WorkspaceRole::Client) {
+            $max = $this->maxClients($workspace);
+
+            return $max === null || $this->clientsUsed($workspace, $email) < $max;
+        }
+
         $max = $this->maxMembers($workspace);
 
         return $max === null || $this->seatsUsed($workspace, $email) < $max;
@@ -73,22 +107,50 @@ class PlanLimits
     /**
      * @throws ValidationException
      */
-    public function assertCanInvite(Workspace $workspace, ?string $email = null): void
+    public function assertCanInvite(Workspace $workspace, ?string $email = null, WorkspaceRole $role = WorkspaceRole::Editor): void
     {
-        if (! $this->canInvite($workspace, $email)) {
-            throw ValidationException::withMessages(['email' => $this->seatLimitMessage($workspace)]);
+        if (! $this->canInvite($workspace, $email, $role)) {
+            throw ValidationException::withMessages(['email' => $this->limitMessage($workspace, $role)]);
         }
     }
 
     /**
-     * Can one more member join right now? (Pending invitations don't count:
-     * the one being accepted must not block itself.)
+     * Can one more member of this role join right now? (Pending invitations
+     * don't count: the one being accepted must not block itself.)
      */
-    public function canAddMember(Workspace $workspace): bool
+    public function canAddMember(Workspace $workspace, WorkspaceRole $role = WorkspaceRole::Editor): bool
     {
+        if ($role === WorkspaceRole::Client) {
+            $max = $this->maxClients($workspace);
+
+            return $max === null || $this->clientMembers($workspace) < $max;
+        }
+
         $max = $this->maxMembers($workspace);
 
         return $max === null || $this->membersUsingSeats($workspace) < $max;
+    }
+
+    public function limitMessage(Workspace $workspace, WorkspaceRole $role): string
+    {
+        return $role === WorkspaceRole::Client ? $this->clientLimitMessage($workspace) : $this->seatLimitMessage($workspace);
+    }
+
+    public function clientLimitMessage(Workspace $workspace): string
+    {
+        $max = (int) $this->maxClients($workspace);
+
+        return "Your plan allows {$max} ".($max === 1 ? 'client' : 'clients').'. Upgrade to invite more.';
+    }
+
+    protected function pendingInvitations(Workspace $workspace, bool $clients, ?string $exceptEmail): int
+    {
+        return WorkspaceInvitation::acrossWorkspaces()
+            ->where('workspace_id', $workspace->id)
+            ->pending()
+            ->where('role', $clients ? '=' : '!=', WorkspaceRole::Client->value)
+            ->when($exceptEmail !== null, fn ($q) => $q->where('email', '!=', WorkspaceInvitation::normalizeEmail($exceptEmail)))
+            ->count();
     }
 
     public function seatLimitMessage(Workspace $workspace): string

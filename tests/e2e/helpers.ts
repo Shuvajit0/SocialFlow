@@ -8,6 +8,10 @@ export const USER = { email: 'e2e@example.com', password: 'password' };
 /** Second seeded user, with their own workspace (E2eSeeder::TEAMMATE_EMAIL). */
 export const TEAMMATE = { email: 'teammate@example.com', password: 'password' };
 
+/** Seeded members of the owner's workspace (E2eSeeder::EDITOR_EMAIL / APPROVER_EMAIL). */
+export const EDITOR = { email: 'editor@example.com', password: 'password' };
+export const APPROVER = { email: 'approver@example.com', password: 'password' };
+
 export const OWNER_WORKSPACE = 'Dhaka Bakes HQ';
 export const TEAMMATE_WORKSPACE = "Teammate's Workspace";
 

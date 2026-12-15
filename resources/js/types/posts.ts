@@ -86,3 +86,39 @@ export type CalendarPost = {
         avatar: string | null;
     }[];
 };
+
+export type ThreadEntry = {
+    key: string;
+    type: 'comment' | 'approval';
+    user: string;
+    body: string | null;
+    internal: boolean;
+    action: 'submitted' | 'approved' | 'rejected' | null;
+    at: string | null;
+};
+
+/** A post as a reviewer sees it (post page, Needs approval page). */
+export type ReviewPost = {
+    id: number;
+    content: string;
+    status: PostStatus;
+    /** Echo back as post_version on approve / reject (stale-review guard). */
+    version: string;
+    scheduled_at: string | null;
+    scheduled_local: string | null;
+    /** "Y-m-d\TH:i" in the post's timezone, for the new-time input. */
+    scheduled_input: string | null;
+    is_past: boolean;
+    timezone: string;
+    author: string | null;
+    targets: {
+        channel: ComposerChannel;
+        text: string;
+        status: TargetStatus;
+        url: string | null;
+    }[];
+    media: ComposerMedia[];
+    can_decide: boolean;
+    /** Why a reviewer can't decide (for example their own submission). */
+    decide_blocked_reason: string | null;
+};

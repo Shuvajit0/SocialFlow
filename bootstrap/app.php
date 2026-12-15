@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureWorkspaceTools;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetCurrentWorkspace;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'workspace' => SetCurrentWorkspace::class,
+            'workspace.tools' => EnsureWorkspaceTools::class,
         ]);
 
         // The tenant must be known before route model binding, so bound

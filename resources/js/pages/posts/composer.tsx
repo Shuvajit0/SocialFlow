@@ -14,6 +14,7 @@ import PostController from '@/actions/App/Http/Controllers/PostController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
+import { CommentThread } from '@/components/posts/comment-thread';
 import { MediaPicker } from '@/components/posts/media-picker';
 import { PostPreview } from '@/components/posts/post-previews';
 import { Badge } from '@/components/ui/badge';
@@ -24,12 +25,14 @@ import {
     effectiveContent,
     textLength,
 } from '@/lib/post-validation';
+import { statusLabel } from '@/lib/post-status';
 import { cn } from '@/lib/utils';
 import { create, index } from '@/routes/posts';
 import type {
     ComposerChannel,
     ComposerMedia,
     ComposerPost,
+    ThreadEntry,
 } from '@/types/posts';
 
 type Action = 'draft' | 'schedule' | 'publish_now' | 'queue';
@@ -69,6 +72,8 @@ export default function Composer({
     accept,
     prefill,
     status,
+    thread,
+    approval,
 }: {
     post: ComposerPost | null;
     channels: ComposerChannel[];
@@ -79,6 +84,9 @@ export default function Composer({
     /** From a calendar click on an empty slot (new posts only). */
     prefill?: { scheduled_at: string; timezone: string | null } | null;
     status?: string;
+    thread: ThreadEntry[];
+    /** Approval applies to this user on these channels (empty = all). */
+    approval: { applies: boolean; channel_ids: number[] };
 }) {
     const editable = post?.editable ?? true;
     const isDraft = post === null || post.status === 'draft';
@@ -123,6 +131,12 @@ export default function Composer({
     const removed = (post?.media ?? []).filter((m) => m.removed);
 
     const selected = channels.filter((c) => data.channel_ids.includes(c.id));
+
+    // Mirrors PostWorkflow::requiresApproval for the channels picked.
+    const needsApproval =
+        approval.applies &&
+        (approval.channel_ids.length === 0 ||
+            data.channel_ids.some((id) => approval.channel_ids.includes(id)));
 
     // Attach a fresh upload once the page reloads with its id.
     const handledUpload = useRef<number | null>(null);
@@ -247,8 +261,8 @@ export default function Composer({
                         description="Write once, adjust per channel, preview and schedule."
                     />
                     {post && (
-                        <Badge variant="secondary" className="capitalize">
-                            {post.status.replace('_', ' ')}
+                        <Badge variant="secondary">
+                            {statusLabel[post.status]}
                         </Badge>
                     )}
                 </div>
@@ -550,6 +564,17 @@ export default function Composer({
                             </div>
                         </section>
 
+                        {editable && needsApproval && (
+                            <p
+                                className="rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-900 dark:bg-violet-950/40 dark:text-violet-200"
+                                data-testid="approval-notice"
+                            >
+                                {post?.status === 'scheduled'
+                                    ? 'This post was approved. Saving changes sends it back for approval.'
+                                    : 'Posts on these channels need approval: Schedule, Add to queue and Publish now send this post to an approver first.'}
+                            </p>
+                        )}
+
                         {/* Actions */}
                         {editable && (
                             <div className="flex flex-wrap gap-2 border-t pt-4">
@@ -614,6 +639,17 @@ export default function Composer({
                         )}
                     </aside>
                 </div>
+
+                {post && (
+                    <div className="max-w-3xl">
+                        <CommentThread
+                            postId={post.id}
+                            entries={thread}
+                            canComment
+                            canMarkInternal
+                        />
+                    </div>
+                )}
             </div>
         </>
     );

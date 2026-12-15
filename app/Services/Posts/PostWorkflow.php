@@ -3,16 +3,19 @@
 namespace App\Services\Posts;
 
 use App\Enums\PostStatus;
-use App\Models\Post;
+use App\Enums\WorkspaceRole;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Support\ApprovalSettings;
 
 /**
  * Decides the status a composer action leads to.
  *
- * Today: draft -> draft, schedule / publish now -> scheduled. The approval
- * workflow (roadmap step 5) plugs in here: when the workspace requires
- * approval for this user / these channels, return PendingApproval instead of
- * Scheduled, and let the approver move it on.
+ * draft -> draft. Schedule / publish now / queue -> scheduled, or
+ * pending_approval when the workspace requires approval for this user and
+ * these channels (docs/PLAN.md, "Team, roles and approval workflow"). Every
+ * save goes through here, so editing an approved (scheduled) post sends it
+ * back for approval.
  */
 class PostWorkflow
 {
@@ -28,12 +31,41 @@ class PostWorkflow
     /** @var array<int, string> */
     public const ACTIONS = [self::ACTION_DRAFT, self::ACTION_SCHEDULE, self::ACTION_PUBLISH_NOW, self::ACTION_QUEUE];
 
-    public function statusFor(string $action, Post $post, User $user): PostStatus
+    /**
+     * @param  array<int, int>  $channelIds  the post's channels after this save
+     */
+    public function statusFor(string $action, Workspace $workspace, User $user, array $channelIds): PostStatus
     {
         return match ($action) {
             self::ACTION_DRAFT => PostStatus::Draft,
-            // Approval gate goes here (PostStatus::PendingApproval).
-            self::ACTION_SCHEDULE, self::ACTION_PUBLISH_NOW, self::ACTION_QUEUE => PostStatus::Scheduled,
+            self::ACTION_SCHEDULE, self::ACTION_PUBLISH_NOW, self::ACTION_QUEUE => $this->requiresApproval($workspace, $user, $channelIds)
+                ? PostStatus::PendingApproval
+                : PostStatus::Scheduled,
         };
+    }
+
+    /**
+     * @param  array<int, int>  $channelIds
+     */
+    public function requiresApproval(Workspace $workspace, User $user, array $channelIds): bool
+    {
+        return ApprovalSettings::fromWorkspace($workspace)->coversChannels($channelIds)
+            && $this->appliesToUser($workspace, $user);
+    }
+
+    /**
+     * Is approval on and does it apply to this user (on at least some channels)?
+     */
+    public function appliesToUser(Workspace $workspace, User $user): bool
+    {
+        $settings = ApprovalSettings::fromWorkspace($workspace);
+
+        if (! $settings->required) {
+            return false;
+        }
+
+        $role = $user->roleIn($workspace);
+
+        return ! ($settings->adminsBypass && in_array($role, [WorkspaceRole::Owner, WorkspaceRole::Admin], true));
     }
 }

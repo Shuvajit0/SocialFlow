@@ -2,14 +2,19 @@
 
 namespace App\Services\Posts;
 
+use App\Enums\ApprovalAction;
 use App\Enums\PostSource;
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
+use App\Events\PostSubmittedForApproval;
+use App\Models\Approval;
 use App\Models\Channel;
 use App\Models\Post;
 use App\Models\PostTarget;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Services\Media\PostMediaAttacher;
+use App\Support\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +36,7 @@ class PostComposer
         protected PostMediaAttacher $attacher,
         protected PostDispatcher $dispatcher,
         protected QueueScheduler $queue,
+        protected CurrentWorkspace $current,
     ) {}
 
     /**
@@ -68,16 +74,18 @@ class PostComposer
                 $post->scheduled_at = null;
             }
 
-            $post->status = $this->workflow->statusFor($action, $post, $author);
+            $post->status = $this->workflow->statusFor($action, $this->workspace(), $author, $channels->pluck('id')->all());
             $post->save();
 
             $this->rebuildTargets($post, $channels, $overrides);
             $this->attacher->sync($post, $mediaIds);
+            $this->recordSubmission($post, $author);
 
             return $post;
         });
 
-        if ($action === PostWorkflow::ACTION_PUBLISH_NOW) {
+        // Waiting for approval: the approver's "Approve & publish now" dispatches it.
+        if ($action === PostWorkflow::ACTION_PUBLISH_NOW && $post->status === PostStatus::Scheduled) {
             // Do not wait for the per-minute scheduler.
             $this->dispatcher->dispatch($post);
             $post->refresh();
@@ -89,22 +97,29 @@ class PostComposer
     /**
      * Move a post to another time (calendar drag and drop). Same rules as an
      * edit in the composer: locked re-check of isEditable(), stored in UTC,
-     * targets rebuilt (same channels and overrides).
+     * targets rebuilt (same channels and overrides), and the approval gate
+     * for the user who moved it.
      */
-    public function reschedule(Post $post, string $scheduledAtLocal, string $timezone): Post
+    public function reschedule(Post $post, User $user, string $scheduledAtLocal, string $timezone): Post
     {
-        return DB::transaction(function () use ($post, $scheduledAtLocal, $timezone): Post {
+        return DB::transaction(function () use ($post, $user, $scheduledAtLocal, $timezone): Post {
             $post = $this->lockEditable($post);
+            $targets = $post->targets()->get();
 
             $post->scheduleFor($scheduledAtLocal, $timezone);
 
             if ($post->status !== PostStatus::Draft) {
-                $post->status = $this->workflow->statusFor(PostWorkflow::ACTION_SCHEDULE, $post, $post->author ?? new User);
+                $post->status = $this->workflow->statusFor(
+                    PostWorkflow::ACTION_SCHEDULE,
+                    $this->workspace(),
+                    $user,
+                    $targets->pluck('channel_id')->map(fn ($id) => (int) $id)->all(),
+                );
             }
 
             $post->save();
+            $this->recordSubmission($post, $user);
 
-            $targets = $post->targets()->get();
             $this->rebuildTargets(
                 $post,
                 Channel::query()->whereKey($targets->pluck('channel_id'))->get(),
@@ -176,17 +191,42 @@ class PostComposer
                 $target->timezone = $slots[$channel->id]->getTimezone()->getName();
                 $target->scheduled_at = $slots[$channel->id];
                 $target->group_uuid = $group;
-                $target->status = $this->workflow->statusFor(PostWorkflow::ACTION_QUEUE, $target, $author);
+                $target->status = $this->workflow->statusFor(PostWorkflow::ACTION_QUEUE, $this->workspace(), $author, [$channel->id]);
                 $target->save();
 
                 $this->rebuildTargets($target, collect([$channel]), [$channel->id => $overrides[$channel->id] ?? null]);
                 $this->attacher->sync($target, $mediaIds);
+                $this->recordSubmission($target, $author);
 
                 $posts->push($target);
             }
 
             return $posts;
         });
+    }
+
+    /**
+     * A save that left the post waiting for approval is a (re-)submission:
+     * add it to the history and tell the approvers once the transaction commits.
+     */
+    protected function recordSubmission(Post $post, User $user): void
+    {
+        if ($post->status !== PostStatus::PendingApproval) {
+            return;
+        }
+
+        Approval::create([
+            'post_id' => $post->id,
+            'user_id' => $user->id,
+            'action' => ApprovalAction::Submitted,
+        ]);
+
+        DB::afterCommit(fn () => PostSubmittedForApproval::dispatch($post, $user));
+    }
+
+    protected function workspace(): Workspace
+    {
+        return $this->current->get() ?? throw new \LogicException('PostComposer needs a current workspace.');
     }
 
     /**

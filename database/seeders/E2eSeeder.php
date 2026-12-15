@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Enums\SocialProvider;
+use App\Enums\WorkspaceRole;
 use App\Models\Channel;
 use App\Models\Post;
 use App\Models\PostTarget;
@@ -31,6 +32,11 @@ class E2eSeeder extends Seeder
     /** A second user with their own workspace, invited by the owner in team.spec.ts. */
     public const TEAMMATE_EMAIL = 'teammate@example.com';
 
+    /** Members of the owner's workspace, for approval.spec.ts. */
+    public const EDITOR_EMAIL = 'editor@example.com';
+
+    public const APPROVER_EMAIL = 'approver@example.com';
+
     public function run(): void
     {
         E2eGuard::assertSafe();
@@ -51,6 +57,18 @@ class E2eSeeder extends Seeder
             'timezone' => self::TIMEZONE,
         ]);
         Workspace::createFor($teammate, "Teammate's Workspace");
+
+        // Approval is off by default; approval.spec.ts turns it on and off again.
+        foreach ([[self::EDITOR_EMAIL, 'E2E Editor', WorkspaceRole::Editor], [self::APPROVER_EMAIL, 'E2E Approver', WorkspaceRole::Approver]] as [$email, $name, $role]) {
+            $member = User::factory()->create([
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make(self::PASSWORD),
+                'timezone' => self::TIMEZONE,
+            ]);
+            $workspace->addMember($member, $role);
+            $member->switchWorkspace($workspace);
+        }
 
         $channel = fn (SocialProvider $provider, string $name) => Channel::factory()->provider($provider)->create([
             'workspace_id' => $workspace->id,

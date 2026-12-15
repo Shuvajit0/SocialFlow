@@ -2,9 +2,13 @@
 
 namespace App\Policies;
 
+use App\Enums\ApprovalAction;
 use App\Enums\WorkspaceRole;
+use App\Models\Approval;
+use App\Models\Post;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\ApprovalSettings;
 use Illuminate\Auth\Access\Response;
 
 /**
@@ -23,7 +27,56 @@ class WorkspacePolicy
         return $this->is($user, $workspace, [WorkspaceRole::Owner, WorkspaceRole::Admin]);
     }
 
+    /**
+     * Channels, media and the team page: everyone but clients.
+     */
+    public function viewWorkspaceTools(User $user, Workspace $workspace): bool
+    {
+        $role = $this->role($user, $workspace);
+
+        return $role !== null && $role !== WorkspaceRole::Client;
+    }
+
     public function viewMembers(User $user, Workspace $workspace): bool
+    {
+        return $this->viewWorkspaceTools($user, $workspace);
+    }
+
+    public function manageSettings(User $user, Workspace $workspace): bool
+    {
+        return $this->is($user, $workspace, [WorkspaceRole::Owner, WorkspaceRole::Admin]);
+    }
+
+    /**
+     * May review posts at all (the Needs approval page, the sidebar badge).
+     */
+    public function approvePosts(User $user, Workspace $workspace): bool
+    {
+        return $this->is($user, $workspace, [WorkspaceRole::Owner, WorkspaceRole::Admin, WorkspaceRole::Approver, WorkspaceRole::Client]);
+    }
+
+    /**
+     * Approve or reject this post. The person who last submitted it may not,
+     * unless the workspace allows self-approval.
+     */
+    public function decidePost(User $user, Workspace $workspace, Post $post): Response
+    {
+        if (! $this->approvePosts($user, $workspace)) {
+            return Response::deny('You are not allowed to approve posts.');
+        }
+
+        if ($post->workspace_id !== $workspace->id) {
+            return Response::denyAsNotFound();
+        }
+
+        if (! ApprovalSettings::fromWorkspace($workspace)->allowSelfApproval && $this->lastSubmitterId($post) === $user->id) {
+            return Response::deny('You submitted this post; another approver must review it.');
+        }
+
+        return Response::allow();
+    }
+
+    public function commentOnPosts(User $user, Workspace $workspace): bool
     {
         return $this->role($user, $workspace) !== null;
     }
@@ -103,6 +156,17 @@ class WorkspacePolicy
             WorkspaceRole::cases(),
             fn (WorkspaceRole $role) => $role !== WorkspaceRole::Owner || $this->isOwner($user, $workspace),
         ));
+    }
+
+    protected function lastSubmitterId(Post $post): ?int
+    {
+        $id = Approval::acrossWorkspaces()
+            ->where('post_id', $post->id)
+            ->where('action', ApprovalAction::Submitted)
+            ->orderByDesc('id')
+            ->value('user_id');
+
+        return $id === null ? null : (int) $id;
     }
 
     protected function isOwner(User $user, Workspace $workspace): bool

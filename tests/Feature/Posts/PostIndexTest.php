@@ -41,7 +41,7 @@ it('lists every post of the workspace with tab counts', function () {
             ->where('tab', 'all')
             ->has('posts.data', 6)
             ->where('tabs', fn ($tabs) => collect($tabs)->pluck('count', 'key')->all() === [
-                'all' => 6, 'draft' => 1, 'scheduled' => 2, 'published' => 1, 'failed' => 1, 'partially_published' => 1,
+                'all' => 6, 'draft' => 1, 'pending_approval' => 0, 'scheduled' => 2, 'published' => 1, 'failed' => 1, 'partially_published' => 1,
             ]));
 });
 

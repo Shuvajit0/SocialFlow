@@ -1,7 +1,9 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     BookOpen,
     CalendarDays,
+    CheckCircle2,
+    Settings2,
     FolderGit2,
     ImageIcon,
     LayoutGrid,
@@ -28,40 +30,51 @@ import { index as channelsIndex } from '@/routes/channels';
 import { index as mediaIndex } from '@/routes/media';
 import { index as postsIndex } from '@/routes/posts';
 import { index as membersIndex } from '@/routes/members';
+import { index as approvalsIndex } from '@/routes/approvals';
+import { edit as workspaceSettings } from '@/routes/workspace-settings';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Posts',
-        href: postsIndex(),
-        icon: PenSquare,
-    },
-    {
-        title: 'Calendar',
-        href: calendar(),
-        icon: CalendarDays,
-    },
-    {
-        title: 'Channels',
-        href: channelsIndex(),
-        icon: Share2,
-    },
-    {
-        title: 'Media',
-        href: mediaIndex(),
-        icon: ImageIcon,
-    },
-    {
-        title: 'Team',
-        href: membersIndex(),
-        icon: Users,
-    },
-];
+function useMainNavItems(): NavItem[] {
+    const { currentWorkspace, pendingApprovals } = usePage().props;
+    const can = currentWorkspace?.can;
+
+    const items: (NavItem | false | undefined)[] = [
+        { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+        { title: 'Posts', href: postsIndex(), icon: PenSquare },
+        can?.approvePosts && {
+            title: 'Needs approval',
+            href: approvalsIndex(),
+            icon: CheckCircle2,
+            badge: pendingApprovals,
+            testId: 'nav-approvals',
+        },
+        { title: 'Calendar', href: calendar(), icon: CalendarDays },
+        // Clients only see posts: no channels, media or team.
+        can?.viewWorkspaceTools && {
+            title: 'Channels',
+            href: channelsIndex(),
+            icon: Share2,
+        },
+        can?.viewWorkspaceTools && {
+            title: 'Media',
+            href: mediaIndex(),
+            icon: ImageIcon,
+        },
+        can?.viewWorkspaceTools && {
+            title: 'Team',
+            href: membersIndex(),
+            icon: Users,
+        },
+        can?.manageSettings && {
+            title: 'Workspace settings',
+            href: workspaceSettings(),
+            icon: Settings2,
+            testId: 'nav-workspace-settings',
+        },
+    ];
+
+    return items.filter((item): item is NavItem => !!item);
+}
 
 const footerNavItems: NavItem[] = [
     {
@@ -77,6 +90,8 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const mainNavItems = useMainNavItems();
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>

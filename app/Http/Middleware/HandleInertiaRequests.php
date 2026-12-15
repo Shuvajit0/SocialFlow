@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\Workspace;
+use App\Services\Notifications\NotificationSummary;
 use App\Support\CurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -82,6 +83,12 @@ class HandleInertiaRequests extends Middleware
                 ->get(['workspaces.id', 'workspaces.name'])
                 ->map(fn (Workspace $w) => ['id' => $w->id, 'name' => $w->name, 'role' => $w->pivot->role->value])
                 ->all() ?? [],
+            // The bell: initial state; afterwards it fetches /notifications/summary.
+            'notifications' => fn () => $request->user() === null ? null : [
+                ...app(NotificationSummary::class)->for($request->user()),
+                'pollSeconds' => max(1, (int) config('notifications.poll_seconds', 60)),
+                'realtime' => config('broadcasting.default') === 'reverb',
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

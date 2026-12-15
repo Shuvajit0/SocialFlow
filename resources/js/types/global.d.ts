@@ -1,4 +1,5 @@
 import type { Auth, CurrentWorkspace, WorkspaceSummary } from '@/types/auth';
+import type { SharedNotifications } from '@/types/notifications';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -16,6 +17,8 @@ declare module '@inertiajs/core' {
             workspaces: WorkspaceSummary[];
             /** Posts waiting for approval; null when the user can't approve. */
             pendingApprovals: number | null;
+            /** The bell's initial state; null for guests. */
+            notifications: SharedNotifications | null;
             [key: string]: unknown;
         };
     }

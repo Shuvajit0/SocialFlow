@@ -26,6 +26,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $password
  * @property string $timezone
  * @property int|null $current_workspace_id
+ * @property array<string, mixed>|null $notification_preferences
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -51,6 +52,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'notification_preferences' => 'array',
         ];
     }
 
@@ -88,10 +90,18 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->workspaces()->whereKey($id)->exists();
     }
 
-    public function roleIn(Workspace $workspace): ?WorkspaceRole
+    /**
+     * The channel this user's notifications are broadcast on (routes/channels.php).
+     */
+    public function receivesBroadcastNotificationsOn(): string
+    {
+        return 'App.Models.User.'.$this->id;
+    }
+
+    public function roleIn(Workspace|int $workspace): ?WorkspaceRole
     {
         /** @var Workspace|null $membership */
-        $membership = $this->workspaces()->whereKey($workspace->getKey())->first();
+        $membership = $this->workspaces()->whereKey($workspace instanceof Workspace ? $workspace->getKey() : $workspace)->first();
 
         return $membership?->pivot->role;
     }

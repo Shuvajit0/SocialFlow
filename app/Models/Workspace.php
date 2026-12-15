@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkspaceRole;
+use App\Services\Notifications\NotificationCleanup;
 use Database\Factories\WorkspaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -45,6 +46,9 @@ class Workspace extends Model
                 $workspace->slug = Str::slug($workspace->name).'-'.Str::lower(Str::random(6));
             }
         });
+
+        // The FK cascades too; this also covers connections without FK checks.
+        static::deleting(fn (Workspace $workspace) => NotificationCleanup::forWorkspace($workspace->id));
     }
 
     protected function casts(): array

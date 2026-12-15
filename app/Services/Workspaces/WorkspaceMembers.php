@@ -6,6 +6,7 @@ use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use App\Services\Notifications\NotificationCleanup;
 use App\Services\Plans\PlanLimits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -61,6 +62,9 @@ class WorkspaceMembers
             }
 
             $workspace->users()->detach($member->id);
+
+            // Their bell must not keep links into a workspace they left.
+            NotificationCleanup::forMember($workspace->id, $member);
 
             if ($member->current_workspace_id === $workspace->id) {
                 $member->forceFill(['current_workspace_id' => null])->save();

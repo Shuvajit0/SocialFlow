@@ -38,12 +38,12 @@ php artisan test
 
 - Tenant = `Workspace`; membership + role live in `workspace_user` (`App\Enums\WorkspaceRole`).
 - Tenant-owned models use `App\Models\Concerns\BelongsToWorkspace`:
-  - **Fail-closed** global scope: no current workspace → queries return no rows.
-  - `workspace_id` is not fillable and is forced from the current workspace on create.
-  - `Model::acrossWorkspaces()` is the explicit opt-out for console commands / scheduler jobs.
-  - Models restored by queued jobs (`SerializesModels`) bypass the scope; the job must
-    set `App\Support\CurrentWorkspace` before running further scoped queries
-    (`app(CurrentWorkspace::class)->runAs($workspace, fn () => ...)`).
+    - **Fail-closed** global scope: no current workspace → queries return no rows.
+    - `workspace_id` is not fillable and is forced from the current workspace on create.
+    - `Model::acrossWorkspaces()` is the explicit opt-out for console commands / scheduler jobs.
+    - Models restored by queued jobs (`SerializesModels`) bypass the scope; the job must
+      set `App\Support\CurrentWorkspace` before running further scoped queries
+      (`app(CurrentWorkspace::class)->runAs($workspace, fn () => ...)`).
 - Web routes that need a tenant use the `workspace` middleware (`SetCurrentWorkspace`).
 
 ## Team
@@ -77,4 +77,3 @@ npm run e2e
   on the worker; without them the video is marked `skipped` and a warning is logged. Variants are previews only:
   publishing always uses the original file.
 - Expiry rules live in `App\Services\Media\MediaRetention`; `media:cleanup-expired` runs daily (warns 2 days before deleting).
-

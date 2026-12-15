@@ -31,6 +31,9 @@ class PrepareE2e extends Command
             touch($path);
         }
 
+        // Also resets the login rate limiter between runs (file cache).
+        $this->call('cache:clear');
+
         return $this->call('migrate:fresh', [
             '--seed' => true,
             '--seeder' => E2eSeeder::class,

@@ -98,25 +98,41 @@ function ChartFrame({
     );
 }
 
+/**
+ * Date ticks counted back from the last day, so the newest day is always
+ * labelled: every day for 7, every 3rd for 30, every 8th for 90.
+ */
+function dateTicks(series: SeriesPoint[]): string[] {
+    const n = series.length;
+    const step = n <= 10 ? 1 : n <= 31 ? 3 : 8;
+
+    return series.filter((_, i) => (n - 1 - i) % step === 0).map((p) => p.date);
+}
+
+type TrendPoint = SeriesPoint & { reach_bar: number | null };
+
 export function TrendCharts({ series }: { series: SeriesPoint[] }) {
-    const interval =
-        series.length > 31
-            ? Math.ceil(series.length / 12) - 1
-            : series.length > 10
-              ? 2
-              : 0;
+    // A day without posts has no bar (not a zero-height one, not a dip to 0).
+    const data: TrendPoint[] = series.map((p) => ({
+        ...p,
+        reach_bar: p.posts > 0 ? p.reach : null,
+    }));
+    const ticks = dateTicks(series);
+    // Both charts: the same band axis, margins and y-axis width, so a day
+    // sits at the same x in each.
+    const margin = { top: 8, right: 28, bottom: 0, left: 0 };
     const xAxis = (
         <XAxis
             dataKey="date"
+            scale="band"
+            ticks={ticks}
+            interval={0}
             tickFormatter={formatDay}
             tick={AXIS_TICK}
             tickLine={false}
             axisLine={{ stroke: GRID }}
-            interval={interval}
-            minTickGap={8}
         />
     );
-    const cursor = { stroke: 'var(--viz-axis-text)', strokeWidth: 1 };
 
     return (
         <div className="flex flex-col gap-6">
@@ -125,10 +141,11 @@ export function TrendCharts({ series }: { series: SeriesPoint[] }) {
                 height={200}
                 testId="chart-reach"
             >
-                <LineChart
-                    data={series}
-                    margin={{ top: 8, right: 28, bottom: 0, left: 0 }}
+                <BarChart
+                    data={data}
+                    margin={margin}
                     syncId="trend"
+                    barCategoryGap="20%"
                 >
                     <CartesianGrid vertical={false} stroke={GRID} />
                     {xAxis}
@@ -141,26 +158,24 @@ export function TrendCharts({ series }: { series: SeriesPoint[] }) {
                         allowDecimals={false}
                     />
                     <Tooltip
-                        cursor={cursor}
+                        cursor={{ fill: 'var(--viz-hover)' }}
                         content={dayTooltip((p) => [
-                            { label: 'Reach', value: formatNumber(p.reach) },
+                            {
+                                label: 'Reach',
+                                value:
+                                    p.posts > 0 ? formatNumber(p.reach) : '—',
+                            },
                             { label: 'Posts', value: formatNumber(p.posts) },
                         ])}
                     />
-                    <Line
-                        type="monotone"
-                        dataKey="reach"
-                        stroke={SERIES}
-                        strokeWidth={2}
-                        dot={false}
-                        activeDot={{
-                            r: 4,
-                            stroke: 'var(--background)',
-                            strokeWidth: 2,
-                        }}
+                    <Bar
+                        dataKey="reach_bar"
+                        fill={SERIES}
+                        maxBarSize={24}
+                        radius={[4, 4, 0, 0]}
                         isAnimationActive={false}
                     />
-                </LineChart>
+                </BarChart>
             </ChartFrame>
 
             <ChartFrame
@@ -168,11 +183,7 @@ export function TrendCharts({ series }: { series: SeriesPoint[] }) {
                 height={200}
                 testId="chart-engagement"
             >
-                <LineChart
-                    data={series}
-                    margin={{ top: 8, right: 28, bottom: 0, left: 0 }}
-                    syncId="trend"
-                >
+                <LineChart data={data} margin={margin} syncId="trend">
                     <CartesianGrid vertical={false} stroke={GRID} />
                     {xAxis}
                     <YAxis
@@ -183,7 +194,10 @@ export function TrendCharts({ series }: { series: SeriesPoint[] }) {
                         width={48}
                     />
                     <Tooltip
-                        cursor={cursor}
+                        cursor={{
+                            stroke: 'var(--viz-axis-text)',
+                            strokeWidth: 1,
+                        }}
                         content={dayTooltip((p) => [
                             {
                                 label: 'Engagement rate',
@@ -192,15 +206,21 @@ export function TrendCharts({ series }: { series: SeriesPoint[] }) {
                             { label: 'Posts', value: formatNumber(p.posts) },
                         ])}
                     />
-                    {/* Days without reach have no rate: a gap, not a zero. */}
+                    {/* Straight segments between measured days; a day without
+                        reach has no rate, so the line breaks there. */}
                     <Line
-                        type="monotone"
+                        type="linear"
                         dataKey="engagement_rate"
                         stroke={SERIES}
                         strokeWidth={2}
-                        dot={false}
-                        activeDot={{
+                        dot={{
                             r: 4,
+                            fill: SERIES,
+                            stroke: 'var(--background)',
+                            strokeWidth: 2,
+                        }}
+                        activeDot={{
+                            r: 5,
                             stroke: 'var(--background)',
                             strokeWidth: 2,
                         }}

@@ -24,6 +24,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
+    EMPTY,
     formatChange,
     formatDay,
     formatNumber,
@@ -249,7 +250,9 @@ function KpiCard({
                 </span>
                 <ChangeBadge
                     change={kpi.change}
+                    unit={kpi.change_unit}
                     previous={format(kpi.previous)}
+                    testId={`${testId}-change`}
                 />
             </CardContent>
         </Card>
@@ -258,23 +261,29 @@ function KpiCard({
 
 function ChangeBadge({
     change,
+    unit,
     previous,
+    testId,
 }: {
     change: number | null;
+    unit: Kpi['change_unit'];
     previous: string;
+    testId: string;
 }) {
     if (change === null) {
         return (
             <span
                 className="text-xs text-muted-foreground"
                 title="Nothing to compare with"
+                data-testid={testId}
             >
                 no comparison
             </span>
         );
     }
 
-    const rounded = Math.round(change * 10) / 10;
+    const text = formatChange(change, unit);
+    const rounded = Number(change.toFixed(unit === 'pp' ? 2 : 1));
     const Icon =
         rounded > 0 ? ArrowUpRight : rounded < 0 ? ArrowDownRight : Minus;
     const tone =
@@ -288,9 +297,10 @@ function ChangeBadge({
         <span
             className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${tone}`}
             title={`Previous period: ${previous}`}
+            data-testid={testId}
         >
             <Icon className="size-3.5" aria-hidden />
-            {formatChange(change)}
+            {text}
             <span className="sr-only"> vs previous period ({previous})</span>
         </span>
     );
@@ -331,7 +341,9 @@ function DailyTable({ analytics }: { analytics: Analytics }) {
                                     {formatNumber(p.posts)}
                                 </td>
                                 <td className="py-1 text-right">
-                                    {formatNumber(p.reach)}
+                                    {p.posts > 0
+                                        ? formatNumber(p.reach)
+                                        : EMPTY}
                                 </td>
                                 <td className="py-1 text-right">
                                     {formatRate(p.engagement_rate)}

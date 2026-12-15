@@ -3,8 +3,10 @@
 export type Kpi = {
     value: number | null;
     previous: number | null;
-    /** Relative change in percent; null when there is nothing to compare with. */
+    /** Null when there is nothing to compare with. */
     change: number | null;
+    /** "percent": relative change; "pp": percentage points (engagement rate). */
+    change_unit: 'percent' | 'pp';
 };
 
 export type SeriesPoint = {

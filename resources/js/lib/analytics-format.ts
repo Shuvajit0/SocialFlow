@@ -28,11 +28,20 @@ export function formatSigned(value: number | null): string {
     return `${value > 0 ? '+' : ''}${integer.format(value)}`;
 }
 
-/** "+12.3%" / "−4.0%" for a change already in percent. */
-export function formatChange(value: number): string {
-    const sign = value > 0 ? '+' : value < 0 ? '−' : '';
+/**
+ * A KPI change: relative percent "+12.3%" / "−4.0%", or percentage points
+ * "+0.05 pp" for a rate.
+ */
+export function formatChange(
+    value: number,
+    unit: 'percent' | 'pp' = 'percent',
+): string {
+    const digits = unit === 'pp' ? 2 : 1;
+    const rounded = Number(value.toFixed(digits));
+    const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+    const magnitude = Math.abs(rounded).toFixed(digits);
 
-    return `${sign}${Math.abs(value).toFixed(1)}%`;
+    return unit === 'pp' ? `${sign}${magnitude} pp` : `${sign}${magnitude}%`;
 }
 
 /** "2026-12-15" -> "Dec 15" (a calendar date, no timezone shift). */

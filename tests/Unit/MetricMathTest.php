@@ -53,3 +53,12 @@ it('computes the relative % change against the previous period', function (int|f
     'previous missing' => [100, null, null],
     'current missing' => [null, 100, null],
 ]);
+
+it('gives the change of a rate in percentage points', function () {
+    expect(MetricMath::percentagePointChange(0.0357, 0.0352))->toEqualWithDelta(0.05, 1e-9)
+        ->and(MetricMath::percentagePointChange(0.02, 0.03))->toEqualWithDelta(-1.0, 1e-9)
+        // From 0% is still a defined change in points (unlike relative %).
+        ->and(MetricMath::percentagePointChange(0.01, 0.0))->toEqualWithDelta(1.0, 1e-9)
+        ->and(MetricMath::percentagePointChange(null, 0.02))->toBeNull()
+        ->and(MetricMath::percentagePointChange(0.02, null))->toBeNull();
+});

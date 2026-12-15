@@ -108,7 +108,22 @@ it('computes the % change against the previous period', function () {
     expect($k['reach'])->toMatchArray(['value' => 1500, 'previous' => 1000])
         ->and($k['reach']['change'])->toEqualWithDelta(50.0, 1e-9)
         ->and($k['impressions']['change'])->toEqualWithDelta(-20.0, 1e-9)
-        ->and($k['engagement_rate']['change'])->toEqualWithDelta(((30 / 1500) - (10 / 1000)) / (10 / 1000) * 100, 1e-9);
+        ->and($k['reach']['change_unit'])->toBe('percent')
+        ->and($k['impressions']['change_unit'])->toBe('percent')
+        // Engagement rate 1% → 2%: +1 percentage point, not +100%.
+        ->and($k['engagement_rate']['change_unit'])->toBe('pp')
+        ->and($k['engagement_rate']['change'])->toEqualWithDelta(1.0, 1e-9)
+        ->and($k['follower_growth']['change_unit'])->toBe('percent');
+});
+
+it('reports the engagement rate change in percentage points, small changes included', function () {
+    postWithMetrics($this->facebook, '2027-03-08 04:00', ['reach' => 10_000, 'likes' => 357]); // 3.57%
+    postWithMetrics($this->facebook, '2027-03-01 04:00', ['reach' => 10_000, 'likes' => 352]); // 3.52%
+
+    $k = dashboardProps($this->owner, ['range' => 7])['analytics']['kpis']['engagement_rate'];
+
+    expect($k['change'])->toEqualWithDelta(0.05, 1e-9)
+        ->and($k['change_unit'])->toBe('pp');
 });
 
 it('compares the previous period as it looked range-days ago, so equal posts give ~0% change', function () {
@@ -194,6 +209,20 @@ it('sums follower growth per channel over the range', function () {
 
     $only = dashboardProps($this->owner, ['range' => 7, 'channel' => $this->linkedin->id])['analytics'];
     expect($only['kpis']['follower_growth']['value'])->toBe(30);
+});
+
+it('gives a non-zero follower % change when the two periods grew differently', function () {
+    // Previous period (Feb 25 – Mar 3): +20. Current (Mar 4 – Mar 10): +50.
+    foreach (['2027-02-24' => 1000, '2027-02-28' => 1012, '2027-03-03' => 1020, '2027-03-07' => 1045, '2027-03-10' => 1070] as $date => $followers) {
+        ChannelMetric::factory()->create(['channel_id' => $this->facebook->id, 'date' => $date, 'followers' => $followers]);
+    }
+
+    $k = dashboardProps($this->owner, ['range' => 7])['analytics']['kpis']['follower_growth'];
+
+    expect($k['value'])->toBe(50)
+        ->and($k['previous'])->toBe(20)
+        ->and($k['change'])->toEqualWithDelta(150.0, 1e-9)
+        ->and($k['change'])->not->toBe(0.0);
 });
 
 it('filters by channel', function () {

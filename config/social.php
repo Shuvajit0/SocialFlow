@@ -49,4 +49,13 @@ return [
         'refresh_lock_seconds' => 30,
     ],
 
+    'metrics' => [
+        // Checkpoints due longer ago than this are skipped instead of synced
+        // (so a config change or long outage doesn't mass-sync old posts).
+        'grace_hours' => 48,
+        // Backoff in seconds for errors other than rate limit / token expired.
+        'backoff' => [60, 300, 1800],
+        'max_retries' => 3,
+    ],
+
 ];

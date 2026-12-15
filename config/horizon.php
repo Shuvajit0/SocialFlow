@@ -232,6 +232,24 @@ return [
             'timeout' => 120,
             'nice' => 0,
         ],
+
+        // Analytics reads, one queue per platform (rate limits are per platform).
+        'supervisor-metrics' => [
+            'connection' => 'redis',
+            'queue' => array_map(
+                fn (SocialProvider $provider) => $provider->metricsQueue(),
+                SocialProvider::cases(),
+            ),
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'size',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 0,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -246,6 +264,11 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'supervisor-metrics' => [
+                'maxProcesses' => 4,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
         ],
 
         'local' => [
@@ -254,6 +277,9 @@ return [
             ],
             'supervisor-publish' => [
                 'maxProcesses' => 3,
+            ],
+            'supervisor-metrics' => [
+                'maxProcesses' => 1,
             ],
         ],
     ],

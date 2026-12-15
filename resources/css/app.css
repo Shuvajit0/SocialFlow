@@ -70,6 +70,12 @@
 }
 
 :root {
+    /* Analytics charts (dataviz reference palette, slot 1; validated per mode). */
+    --viz-series-1: #257de0;
+    --viz-grid: #e5e5e5;
+    --viz-axis-text: #666666;
+    --viz-hover: rgb(0 0 0 / 0.04);
+
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -106,6 +112,11 @@
 }
 
 .dark {
+    --viz-series-1: #338ced;
+    --viz-grid: #333333;
+    --viz-axis-text: #9c9c9c;
+    --viz-hover: rgb(255 255 255 / 0.06);
+
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.145 0 0);

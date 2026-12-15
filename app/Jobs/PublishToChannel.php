@@ -10,10 +10,10 @@ use App\Models\Media;
 use App\Models\PostTarget;
 use App\Services\Media\Exceptions\MediaNotReadyException;
 use App\Services\Media\Exceptions\MediaProcessingException;
+use App\Services\Social\ChannelTokens;
 use App\Services\Social\Exceptions\PublishFailedException;
 use App\Services\Social\Exceptions\RateLimitedException;
 use App\Services\Social\Exceptions\TokenExpiredException;
-use App\Services\Social\SocialProvider;
 use App\Services\Social\SocialProviderManager;
 use App\Support\CurrentWorkspace;
 use DateTimeInterface;
@@ -22,7 +22,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -108,7 +107,7 @@ class PublishToChannel implements ShouldQueue
             }
 
             $provider = $providers->for($channel->provider);
-            $this->ensureFreshToken($channel, $provider);
+            app(ChannelTokens::class)->ensureFresh($channel, $provider);
             $this->ensureMediaReady($target);
         } catch (MediaNotReadyException $e) {
             // Variants still processing: wait without counting an attempt.
@@ -207,36 +206,6 @@ class PublishToChannel implements ShouldQueue
                 'job_uuid' => $this->uuid,
                 'updated_at' => now(),
             ]) === 1;
-    }
-
-    /**
-     * Refresh the token if it (almost) expired. One refresh per channel at a
-     * time: other jobs wait for the lock and then reuse the new token.
-     */
-    protected function ensureFreshToken(Channel $channel, SocialProvider $provider): void
-    {
-        $margin = (int) config('social.publish.token_refresh_margin', 300);
-
-        if (! $channel->isTokenExpired($margin)) {
-            return;
-        }
-
-        Cache::lock("channel:{$channel->id}:refresh", (int) config('social.publish.refresh_lock_seconds', 30))
-            ->block(10, function () use ($channel, $provider, $margin): void {
-                $channel->refresh();
-
-                if (! $channel->isTokenExpired($margin)) {
-                    return; // Another job refreshed it while we waited.
-                }
-
-                $tokens = $provider->refreshToken($channel);
-
-                $channel->forceFill([
-                    'access_token' => $tokens->accessToken,
-                    'refresh_token' => $tokens->refreshToken ?? $channel->refresh_token,
-                    'token_expires_at' => $tokens->expiresAt,
-                ])->save();
-            });
     }
 
     /**

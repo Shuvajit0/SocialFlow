@@ -37,6 +37,14 @@ class WorkspacePolicy
         return $role !== null && $role !== WorkspaceRole::Client;
     }
 
+    /**
+     * The analytics dashboard: every role, clients included (agency reports).
+     */
+    public function viewAnalytics(User $user, Workspace $workspace): bool
+    {
+        return $this->role($user, $workspace) !== null;
+    }
+
     public function viewMembers(User $user, Workspace $workspace): bool
     {
         return $this->viewWorkspaceTools($user, $workspace);

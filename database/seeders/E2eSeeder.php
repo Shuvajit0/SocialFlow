@@ -15,7 +15,9 @@ use App\Models\Workspace;
 use App\Support\E2eGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 /**
  * Data for the Playwright suite (tests/e2e). Only ever runs through
@@ -36,6 +38,17 @@ class E2eSeeder extends Seeder
     public const EDITOR_EMAIL = 'editor@example.com';
 
     public const APPROVER_EMAIL = 'approver@example.com';
+
+    /**
+     * analytics.spec.ts: a separate workspace with 180 days of fake metrics
+     * history (metrics:backfill-fake), so the other specs' calendar and post
+     * lists aren't flooded with published posts. Plus a client of it.
+     */
+    public const ANALYTICS_EMAIL = 'analytics@example.com';
+
+    public const ANALYTICS_CLIENT_EMAIL = 'analytics-client@example.com';
+
+    public const ANALYTICS_WORKSPACE = 'Dhaka Bakes Analytics';
 
     public function run(): void
     {
@@ -127,5 +140,42 @@ class E2eSeeder extends Seeder
 
         $post('E2E published: thank you for 1,000 followers',
             PostStatus::Published, $today->setTime(8, 0), [$x], PostTargetStatus::Published);
+
+        $this->seedAnalytics();
+    }
+
+    protected function seedAnalytics(): void
+    {
+        $analyst = User::factory()->withWorkspace()->create([
+            'name' => 'E2E Analyst',
+            'email' => self::ANALYTICS_EMAIL,
+            'password' => Hash::make(self::PASSWORD),
+            'timezone' => self::TIMEZONE,
+        ]);
+        $workspace = $analyst->refresh()->currentWorkspace;
+        $workspace->update(['name' => self::ANALYTICS_WORKSPACE, 'plan' => 'agency']);
+
+        foreach ([[SocialProvider::Facebook, 'Dhaka Analytics'], [SocialProvider::X, 'Dhaka Analytics (X)'], [SocialProvider::LinkedIn, 'Dhaka Analytics Ltd']] as [$provider, $name]) {
+            Channel::factory()->provider($provider)->create([
+                'workspace_id' => $workspace->id,
+                'name' => $name,
+                'avatar' => null,
+            ]);
+        }
+
+        $client = User::factory()->create([
+            'name' => 'E2E Analytics Client',
+            'email' => self::ANALYTICS_CLIENT_EMAIL,
+            'password' => Hash::make(self::PASSWORD),
+            'timezone' => self::TIMEZONE,
+        ]);
+        $workspace->addMember($client, WorkspaceRole::Client);
+        $client->switchWorkspace($workspace);
+
+        $exit = Artisan::call('metrics:backfill-fake', ['--days' => 180, '--workspace' => $workspace->id]);
+
+        if ($exit !== 0) {
+            throw new RuntimeException('metrics:backfill-fake failed: '.Artisan::output());
+        }
     }
 }

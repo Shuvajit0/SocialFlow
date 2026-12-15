@@ -10,7 +10,7 @@ import {
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import PostController from '@/actions/App/Http/Controllers/PostController';
 import { MonthGrid, WeekGrid } from '@/components/calendar/grids';
@@ -52,6 +52,18 @@ export default function Calendar({
     status?: string;
 }) {
     const [active, setActive] = useState<CalendarPost | null>(null);
+    // Optimistic moves: the chip shows in the drop cell right away, until the
+    // server's posts arrive (or the move fails and is rolled back).
+    const [moved, setMoved] = useState<
+        Record<number, { local_date: string; local_time: string }>
+    >({});
+
+    useEffect(() => setMoved({}), [posts]);
+
+    const shown = useMemo(
+        () => posts.map((p) => (moved[p.id] ? { ...p, ...moved[p.id] } : p)),
+        [posts, moved],
+    );
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -97,16 +109,34 @@ export default function Calendar({
             return;
         }
 
+        const [localDate, localTime] = target.split('T');
+        setMoved((m) => ({
+            ...m,
+            [post.id]: { local_date: localDate, local_time: localTime },
+        }));
+        const rollback = () =>
+            setMoved((m) => {
+                const next = { ...m };
+                delete next[post.id];
+
+                return next;
+            });
+
         router.patch(
             PostController.reschedule.url(post.id),
             { scheduled_at: target, timezone },
             {
                 preserveScroll: true,
                 preserveState: true,
-                onError: (errors) =>
+                onError: (errors) => {
+                    rollback();
                     toast.error(
                         Object.values(errors)[0] ?? 'Could not move the post.',
-                    ),
+                    );
+                },
+                onHttpException: () => {
+                    rollback();
+                },
             },
         );
     };
@@ -190,7 +220,7 @@ export default function Calendar({
                     {view === 'month' ? (
                         <MonthGrid
                             days={days}
-                            posts={posts}
+                            posts={shown}
                             today={today}
                             canEdit={canEdit}
                             onCreate={create}
@@ -200,13 +230,13 @@ export default function Calendar({
                     ) : (
                         <WeekGrid
                             days={days}
-                            posts={posts}
+                            posts={shown}
                             today={today}
                             canEdit={canEdit}
                             onCreate={create}
                         />
                     )}
-                    <DragOverlay>
+                    <DragOverlay dropAnimation={null}>
                         {active && (
                             <PostChipBody
                                 post={active}

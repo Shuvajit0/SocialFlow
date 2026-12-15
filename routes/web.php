@@ -6,14 +6,31 @@ use App\Http\Controllers\ChannelSettingsController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PostMediaController;
+use App\Http\Controllers\Team\CurrentWorkspaceController;
+use App\Http\Controllers\Team\InvitationAcceptController;
+use App\Http\Controllers\Team\InvitationController;
+use App\Http\Controllers\Team\MemberController;
+use App\Http\Controllers\Team\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
+// Invitation links from the email: open to guests (signed + token checked).
+Route::get('invitations/{invitation}/accept', [InvitationAcceptController::class, 'show'])
+    ->middleware('signed')
+    ->whereNumber('invitation')
+    ->name('invitations.show');
+Route::post('invitations/{invitation}/accept', [InvitationAcceptController::class, 'accept'])
+    ->middleware('auth')
+    ->whereNumber('invitation')
+    ->name('invitations.accept');
+
 Route::middleware(['auth', 'verified'])->group(function () {
-    // Placeholder: users without any workspace land here (no `workspace`
-    // middleware, so it cannot redirect to itself).
-    Route::inertia('workspaces/create', 'workspaces/create')->name('workspaces.create');
+    // Users without any workspace land here (no `workspace` middleware, so it
+    // cannot redirect to itself).
+    Route::get('workspaces/create', [WorkspaceController::class, 'create'])->name('workspaces.create');
+    Route::post('workspaces', [WorkspaceController::class, 'store'])->name('workspaces.store');
+    Route::put('current-workspace', [CurrentWorkspaceController::class, 'update'])->name('current-workspace.update');
 
     // Everything that needs a tenant goes inside the `workspace` group.
     Route::middleware('workspace')->group(function () {
@@ -40,6 +57,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');
         Route::put('posts/{post}', [PostController::class, 'update'])->name('posts.update');
         Route::patch('posts/{post}/schedule', [PostController::class, 'reschedule'])->name('posts.reschedule');
+
+        Route::get('members', [MemberController::class, 'index'])->name('members.index');
+        Route::patch('members/{member}', [MemberController::class, 'update'])->name('members.update');
+        Route::delete('members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
+        Route::post('invitations', [InvitationController::class, 'store'])->name('invitations.store');
+        Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
 
         Route::post('posts/{post}/media', [PostMediaController::class, 'store'])->name('posts.media.store');
         Route::delete('posts/{post}/media/{media}', [PostMediaController::class, 'destroy'])->name('posts.media.destroy');

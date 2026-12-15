@@ -5,13 +5,19 @@ export const SCREENSHOTS = 'tests/e2e/screenshots';
 
 export const USER = { email: 'e2e@example.com', password: 'password' };
 
+/** Second seeded user, with their own workspace (E2eSeeder::TEAMMATE_EMAIL). */
+export const TEAMMATE = { email: 'teammate@example.com', password: 'password' };
+
+export const OWNER_WORKSPACE = 'Dhaka Bakes HQ';
+export const TEAMMATE_WORKSPACE = "Teammate's Workspace";
+
 /** The e2e user's timezone (E2eSeeder::TIMEZONE). */
 export const TZ = 'Asia/Dhaka';
 
-export async function login(page: Page): Promise<void> {
+export async function login(page: Page, user = USER): Promise<void> {
     await page.goto('/login');
-    await page.locator('#email').fill(USER.email);
-    await page.locator('#password').fill(USER.password);
+    await page.locator('#email').fill(user.email);
+    await page.locator('#password').fill(user.password);
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/dashboard/);
 }

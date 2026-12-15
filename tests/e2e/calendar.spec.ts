@@ -67,7 +67,25 @@ test('dragging a scheduled post moves it, and the list shows the new time', asyn
         (r) =>
             r.url().includes('/schedule') && r.request().method() === 'PATCH',
     );
+    // Hold the server's answer back, so the checks below prove the chip moves
+    // optimistically (not because the page already reloaded).
+    await page.route(/\/posts\/\d+\/schedule$/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+    });
     await dragTo(page, source, cell);
+
+    // Optimistic: right after the drop the chip is in the new cell and gone
+    // from the old one (no animation back to where it came from).
+    await expect(
+        week.locator(`[data-drop-id="slot:${tomorrow}T10:00"] [data-post-id]`),
+    ).toHaveCount(0, { timeout: 300 });
+    await expect(
+        week.locator(`[data-drop-id="slot:${dropDay}T12:00"] [data-post-id]`, {
+            hasText: DRAG_ME,
+        }),
+    ).toBeVisible({ timeout: 300 });
+
     await patched;
 
     await expect(

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Workspace;
 use App\Support\CurrentWorkspace;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -42,7 +43,20 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'currentWorkspace' => fn () => app(CurrentWorkspace::class)->get()?->only(['id', 'name', 'slug']),
+            'currentWorkspace' => function () use ($request) {
+                $workspace = app(CurrentWorkspace::class)->get();
+
+                return $workspace === null ? null : [
+                    ...$workspace->only(['id', 'name', 'slug']),
+                    'role' => $request->user()?->roleIn($workspace)?->value,
+                ];
+            },
+            // For the workspace switcher.
+            'workspaces' => fn () => $request->user()?->workspaces()
+                ->orderBy('workspaces.name')
+                ->get(['workspaces.id', 'workspaces.name'])
+                ->map(fn (Workspace $w) => ['id' => $w->id, 'name' => $w->name, 'role' => $w->pivot->role->value])
+                ->all() ?? [],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

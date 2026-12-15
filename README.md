@@ -46,6 +46,28 @@ php artisan test
     (`app(CurrentWorkspace::class)->runAs($workspace, fn () => ...)`).
 - Web routes that need a tenant use the `workspace` middleware (`SetCurrentWorkspace`).
 
+## Team
+
+- Users can belong to many workspaces; the sidebar switcher sets `users.current_workspace_id`
+  (`PUT /current-workspace`). `/workspaces/create` makes a new one owned by the user.
+- Every role rule lives in `App\Policies\WorkspacePolicy` (`ChecksWorkspaceRole` only delegates to it).
+  The billing owner (`workspaces.owner_id`) can't be demoted or removed by anyone; owners can't
+  demote or remove themselves.
+- `App\Services\Workspaces\WorkspaceMembers` changes memberships under a lock on the workspace row
+  (at least one owner, billing owner untouched, plan seats). Ownership transfer is not built yet.
+- Invitations (`workspace_invitations`): only a sha256 of the token is stored. The emailed link is a
+  signed URL with the plain token, valid for 7 days, and only for the invited email. Guests who
+  register with that email join automatically. The link is also shown once to the inviter.
+- Seats per plan live in `config/plans.php` (read through `App\Services\Plans\PlanLimits`): members other
+  than the billing owner plus pending invitations. Invitation emails are rate limited in `config/team.php`.
+
+## E2E
+
+```bash
+cp .env.e2e.example .env.e2e   # no APP_KEY committed; e2e:prepare generates one into .env.e2e
+npm run e2e
+```
+
 ## Media library
 
 - Files go to the disk in `MEDIA_DISK` (`local` in dev/test, `r2` in production; R2 credentials via the `R2_*` env vars).

@@ -53,7 +53,9 @@ test('editor submits a post, the approver approves it, the calendar shows it sch
     // 1. The owner turns on approval (owners/admins bypass stays on).
     await page.goto('/workspace/settings');
     await page.getByLabel('Require approval').check();
-    await expect(page.getByLabel('Owners/admins bypass approval')).toBeChecked();
+    await expect(
+        page.getByLabel('Owners/admins bypass approval'),
+    ).toBeChecked();
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(page.getByText('Workspace settings saved.')).toBeVisible();
     await page.screenshot({

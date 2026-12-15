@@ -2,12 +2,15 @@
 
 use App\Enums\PostStatus;
 use App\Enums\SocialProvider;
+use App\Enums\WorkspaceRole;
 use App\Jobs\ProcessMedia;
 use App\Jobs\PublishToChannel;
 use App\Models\Channel;
 use App\Models\Media;
 use App\Models\Post;
 use App\Models\PostTarget;
+use App\Models\TimeSlot;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Social\FakeProviderState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -166,4 +169,57 @@ function postPayload(array $channels, array $overrides = []): array
 function channelIn(Workspace $workspace, SocialProvider $provider = SocialProvider::Facebook, array $attributes = []): Channel
 {
     return Channel::factory()->provider($provider)->create(['workspace_id' => $workspace->id, ...$attributes]);
+}
+
+/*
+|--------------------------------------------------------------------------
+| Calendar / queue helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A user with the given role in the workspace, switched to it.
+ */
+function memberOf(Workspace $workspace, WorkspaceRole $role): User
+{
+    $user = User::factory()->create();
+    $workspace->addMember($user, $role);
+    $user->switchWorkspace($workspace);
+
+    return $user;
+}
+
+/**
+ * A weekly queue slot (day 0 = Sunday) on the channel.
+ */
+function slotFor(Channel $channel, int $dayOfWeek, string $time, string $timezone = 'UTC'): TimeSlot
+{
+    return TimeSlot::factory()->create([
+        'workspace_id' => $channel->workspace_id,
+        'channel_id' => $channel->id,
+        'day_of_week' => $dayOfWeek,
+        'time' => $time,
+        'timezone' => $timezone,
+    ]);
+}
+
+/**
+ * A post on the given channels with the given status and UTC time.
+ *
+ * @param  array<int, Channel>  $channels
+ */
+function postOn(array $channels, PostStatus $status, DateTimeInterface|string|null $at, array $attributes = []): Post
+{
+    $post = Post::factory()->create([
+        'workspace_id' => $channels[0]->workspace_id,
+        'status' => $status,
+        'scheduled_at' => $at,
+        ...$attributes,
+    ]);
+
+    foreach ($channels as $channel) {
+        PostTarget::factory()->for($post)->for($channel)->create();
+    }
+
+    return $post;
 }

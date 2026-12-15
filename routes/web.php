@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ChannelController;
+use App\Http\Controllers\ChannelSettingsController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PostMediaController;
@@ -20,6 +22,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('channels', [ChannelController::class, 'index'])->name('channels.index');
         Route::post('channels/connect/{provider}', [ChannelController::class, 'connect'])->name('channels.connect');
         Route::get('channels/callback/{provider}', [ChannelController::class, 'callback'])->name('channels.callback');
+        Route::get('channels/{channel}/settings', [ChannelSettingsController::class, 'show'])->name('channels.settings');
+        Route::post('channels/{channel}/time-slots', [ChannelSettingsController::class, 'storeSlot'])->name('channels.time-slots.store');
+        Route::delete('channels/{channel}/time-slots/{timeSlot}', [ChannelSettingsController::class, 'destroySlot'])
+            ->scopeBindings()
+            ->name('channels.time-slots.destroy');
+
+        Route::get('calendar', [CalendarController::class, 'index'])->name('calendar');
 
         Route::get('media', [MediaController::class, 'index'])->name('media.index');
         Route::post('media', [MediaController::class, 'store'])->name('media.store');
@@ -30,6 +39,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('posts', [PostController::class, 'store'])->name('posts.store');
         Route::get('posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');
         Route::put('posts/{post}', [PostController::class, 'update'])->name('posts.update');
+        Route::patch('posts/{post}/schedule', [PostController::class, 'reschedule'])->name('posts.reschedule');
 
         Route::post('posts/{post}/media', [PostMediaController::class, 'store'])->name('posts.media.store');
         Route::delete('posts/{post}/media/{media}', [PostMediaController::class, 'destroy'])->name('posts.media.destroy');

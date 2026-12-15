@@ -37,11 +37,12 @@ use Illuminate\Support\Facades\DB;
  * @property string $timezone
  * @property PostSource $source
  * @property int|null $agent_run_id
+ * @property string|null $group_uuid
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[ObservedBy(PostObserver::class)]
-#[Fillable(['author_id', 'content', 'status', 'scheduled_at', 'timezone', 'source', 'agent_run_id'])]
+#[Fillable(['author_id', 'content', 'status', 'scheduled_at', 'timezone', 'source', 'agent_run_id', 'group_uuid'])]
 class Post extends Model
 {
     use BelongsToWorkspace;

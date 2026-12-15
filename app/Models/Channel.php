@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -60,6 +61,16 @@ class Channel extends Model
     {
         return $this->token_expires_at !== null
             && $this->token_expires_at->lte(now()->addSeconds($marginSeconds));
+    }
+
+    /**
+     * Weekly queue slots.
+     *
+     * @return HasMany<TimeSlot, $this>
+     */
+    public function timeSlots(): HasMany
+    {
+        return $this->hasMany(TimeSlot::class)->orderBy('day_of_week')->orderBy('time');
     }
 
     public function markNeedsReconnect(): void

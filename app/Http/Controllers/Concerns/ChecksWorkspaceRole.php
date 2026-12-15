@@ -23,4 +23,9 @@ trait ChecksWorkspaceRole
     {
         return $this->hasRole($request, [WorkspaceRole::Owner, WorkspaceRole::Admin, WorkspaceRole::Editor]);
     }
+
+    protected function canManageChannels(Request $request): bool
+    {
+        return $this->hasRole($request, [WorkspaceRole::Owner, WorkspaceRole::Admin]);
+    }
 }

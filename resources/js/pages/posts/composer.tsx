@@ -3,6 +3,7 @@ import {
     AlertTriangle,
     CalendarClock,
     Check,
+    ListPlus,
     Lock,
     Save,
     Send,
@@ -31,7 +32,7 @@ import type {
     ComposerPost,
 } from '@/types/posts';
 
-type Action = 'draft' | 'schedule' | 'publish_now';
+type Action = 'draft' | 'schedule' | 'publish_now' | 'queue';
 
 type FormData = {
     action: Action;
@@ -66,6 +67,7 @@ export default function Composer({
     timezone,
     uploadedMediaId,
     accept,
+    prefill,
     status,
 }: {
     post: ComposerPost | null;
@@ -74,6 +76,8 @@ export default function Composer({
     timezone: string;
     uploadedMediaId: number | null;
     accept: string;
+    /** From a calendar click on an empty slot (new posts only). */
+    prefill?: { scheduled_at: string; timezone: string | null } | null;
     status?: string;
 }) {
     const editable = post?.editable ?? true;
@@ -87,9 +91,13 @@ export default function Composer({
         media_ids: (post?.media ?? [])
             .filter((m) => !m.removed)
             .map((m) => m.id),
-        scheduled_at: post?.scheduled_local ?? defaultScheduleTime(),
+        scheduled_at:
+            post?.scheduled_local ??
+            prefill?.scheduled_at ??
+            defaultScheduleTime(),
         timezone:
             post?.timezone ??
+            prefill?.timezone ??
             (timezone !== 'UTC'
                 ? timezone
                 : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'),
@@ -559,6 +567,15 @@ export default function Composer({
                                     disabled={processing}
                                 >
                                     <CalendarClock /> Schedule
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => submit('queue')}
+                                    disabled={processing}
+                                    title="Each channel gets its next free time slot"
+                                >
+                                    <ListPlus /> Add to queue
                                 </Button>
                                 <Button
                                     type="button"

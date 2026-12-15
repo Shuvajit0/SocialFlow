@@ -70,3 +70,19 @@ export type ComposerPost = {
     }[];
     media: ComposerMedia[];
 };
+
+export type CalendarPost = {
+    id: number;
+    excerpt: string;
+    status: PostStatus;
+    local_date: string;
+    local_time: string;
+    draggable: boolean;
+    group_uuid: string | null;
+    channels: {
+        id: number;
+        provider: string;
+        name: string;
+        avatar: string | null;
+    }[];
+};

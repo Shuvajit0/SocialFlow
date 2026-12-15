@@ -3,6 +3,7 @@
 namespace App\Services\Posts;
 
 use App\Enums\PostSource;
+use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Models\Channel;
 use App\Models\Post;
@@ -12,6 +13,7 @@ use App\Services\Media\PostMediaAttacher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -28,6 +30,7 @@ class PostComposer
         protected PostWorkflow $workflow,
         protected PostMediaAttacher $attacher,
         protected PostDispatcher $dispatcher,
+        protected QueueScheduler $queue,
     ) {}
 
     /**
@@ -50,14 +53,7 @@ class PostComposer
             if ($post === null) {
                 $post = new Post(['author_id' => $author->id, 'source' => PostSource::Manual]);
             } else {
-                // Lock and re-check: the scheduler may have started publishing.
-                $post = Post::query()->lockForUpdate()->findOrFail($post->getKey());
-
-                if (! $post->isEditable()) {
-                    throw ValidationException::withMessages([
-                        'post' => 'Publishing has already started; this post can no longer be edited.',
-                    ]);
-                }
+                $post = $this->lockEditable($post);
             }
 
             $post->content = $content;
@@ -85,6 +81,125 @@ class PostComposer
             // Do not wait for the per-minute scheduler.
             $this->dispatcher->dispatch($post);
             $post->refresh();
+        }
+
+        return $post;
+    }
+
+    /**
+     * Move a post to another time (calendar drag and drop). Same rules as an
+     * edit in the composer: locked re-check of isEditable(), stored in UTC,
+     * targets rebuilt (same channels and overrides).
+     */
+    public function reschedule(Post $post, string $scheduledAtLocal, string $timezone): Post
+    {
+        return DB::transaction(function () use ($post, $scheduledAtLocal, $timezone): Post {
+            $post = $this->lockEditable($post);
+
+            $post->scheduleFor($scheduledAtLocal, $timezone);
+
+            if ($post->status !== PostStatus::Draft) {
+                $post->status = $this->workflow->statusFor(PostWorkflow::ACTION_SCHEDULE, $post, $post->author ?? new User);
+            }
+
+            $post->save();
+
+            $targets = $post->targets()->get();
+            $this->rebuildTargets(
+                $post,
+                Channel::query()->whereKey($targets->pluck('channel_id'))->get(),
+                $targets->pluck('override_content', 'channel_id')->all(),
+            );
+
+            return $post;
+        });
+    }
+
+    /**
+     * "Add to queue": one post per channel, each at that channel's next free
+     * time slot, linked by a shared group_uuid when more than one. Editing an
+     * existing post keeps it for the first channel.
+     *
+     * @param  Collection<int, Channel>  $channels
+     * @param  array<int, string|null>  $overrides
+     * @param  array<int, int>  $mediaIds
+     * @return Collection<int, Post>
+     *
+     * @throws ValidationException when a channel has no free slot
+     */
+    public function queue(
+        ?Post $post,
+        User $author,
+        string $content,
+        Collection $channels,
+        array $overrides,
+        array $mediaIds,
+    ): Collection {
+        return DB::transaction(function () use ($post, $author, $content, $channels, $overrides, $mediaIds): Collection {
+            if ($post !== null) {
+                $post = $this->lockEditable($post);
+            }
+
+            // Serialize concurrent queueing on the same channels, so two
+            // requests cannot both take the same free slot.
+            Channel::query()->whereKey($channels->pluck('id'))->lockForUpdate()->get();
+
+            $slots = [];
+            $missing = [];
+
+            foreach ($channels as $channel) {
+                $at = $this->queue->nextSlot($channel, ignorePostId: $post?->id);
+
+                if ($at === null) {
+                    $missing[] = $channel->name;
+                } else {
+                    $slots[$channel->id] = $at;
+                }
+            }
+
+            if ($missing !== []) {
+                throw ValidationException::withMessages([
+                    'channel_ids' => 'No free queue slot for '.implode(', ', $missing).'. Add time slots in the channel settings.',
+                ]);
+            }
+
+            $group = $channels->count() > 1 ? (string) Str::uuid() : null;
+            $posts = collect();
+
+            foreach ($channels->values() as $i => $channel) {
+                $target = ($i === 0 && $post !== null)
+                    ? $post
+                    : new Post(['author_id' => $author->id, 'source' => PostSource::Manual]);
+
+                $target->content = $content;
+                // The slot's own zone, for display; scheduled_at is stored in UTC.
+                $target->timezone = $slots[$channel->id]->getTimezone()->getName();
+                $target->scheduled_at = $slots[$channel->id];
+                $target->group_uuid = $group;
+                $target->status = $this->workflow->statusFor(PostWorkflow::ACTION_QUEUE, $target, $author);
+                $target->save();
+
+                $this->rebuildTargets($target, collect([$channel]), [$channel->id => $overrides[$channel->id] ?? null]);
+                $this->attacher->sync($target, $mediaIds);
+
+                $posts->push($target);
+            }
+
+            return $posts;
+        });
+    }
+
+    /**
+     * Re-read the post under a row lock: the scheduler may have started publishing.
+     */
+    protected function lockEditable(Post $post): Post
+    {
+        $post = Post::query()->lockForUpdate()->findOrFail($post->getKey());
+
+        if (! $post->isEditable()) {
+            throw ValidationException::withMessages([
+                'post' => 'Publishing has already started; this post can no longer be edited.',
+            ]);
         }
 
         return $post;

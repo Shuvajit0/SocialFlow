@@ -73,6 +73,16 @@ class Channel extends Model
         return $this->hasMany(TimeSlot::class)->orderBy('day_of_week')->orderBy('time');
     }
 
+    /**
+     * Daily account metrics.
+     *
+     * @return HasMany<ChannelMetric, $this>
+     */
+    public function metrics(): HasMany
+    {
+        return $this->hasMany(ChannelMetric::class)->orderBy('date');
+    }
+
     public function markNeedsReconnect(): void
     {
         $this->forceFill(['status' => ChannelStatus::NeedsReconnect])->save();

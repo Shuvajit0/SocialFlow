@@ -2,6 +2,8 @@
 
 namespace App\Services\Plans;
 
+use App\Enums\MetricCheckpoint;
+use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
@@ -10,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Everything a workspace's plan allows, read from config/plans.php.
  * (Channel limits and AI credits will live here too.)
+ *
+ * Metrics sync frequency: metricCheckpoints() and channelSyncEveryDays().
  */
 class PlanLimits
 {
@@ -21,6 +25,36 @@ class PlanLimits
         $plans = (array) config('plans.plans', []);
 
         return $plans[$workspace->plan] ?? $plans[config('plans.default', 'free')] ?? [];
+    }
+
+    /**
+     * Snapshots taken after a post on this platform is published.
+     *
+     * @return array<int, MetricCheckpoint>
+     */
+    public function metricCheckpoints(Workspace $workspace, SocialProvider $platform): array
+    {
+        $metrics = (array) ($this->plan($workspace)['metrics'] ?? []);
+        $values = $metrics['platform_post_checkpoints'][$platform->value] ?? $metrics['post_checkpoints'] ?? [];
+
+        return array_values(array_filter(array_map(
+            fn (mixed $value) => is_string($value) ? MetricCheckpoint::tryFrom($value) : null,
+            (array) $values,
+        )));
+    }
+
+    /**
+     * How often (in days) the channel's followers are read; null = never.
+     */
+    public function channelSyncEveryDays(Workspace $workspace, SocialProvider $platform): ?int
+    {
+        $metrics = (array) ($this->plan($workspace)['metrics'] ?? []);
+        $overrides = (array) ($metrics['platform_channel_sync_every_days'] ?? []);
+        $days = array_key_exists($platform->value, $overrides)
+            ? $overrides[$platform->value]
+            : ($metrics['channel_sync_every_days'] ?? null);
+
+        return $days === null ? null : max(1, (int) $days);
     }
 
     /**

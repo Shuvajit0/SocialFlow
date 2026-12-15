@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\ApprovalAction;
+use App\Enums\MetricCheckpoint;
 use App\Enums\PostStatus;
+use App\Enums\PostTargetStatus;
 use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
 use App\Jobs\ProcessMedia;
@@ -10,12 +12,15 @@ use App\Models\Approval;
 use App\Models\Channel;
 use App\Models\Media;
 use App\Models\Post;
+use App\Models\PostMetric;
 use App\Models\PostTarget;
 use App\Models\TimeSlot;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use App\Services\Social\FakeProvider;
 use App\Services\Social\FakeProviderState;
+use App\Services\Social\SocialProviderManager;
 use App\Support\ApprovalSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -305,4 +310,73 @@ function pendingPost(array $channels, User $submitter, DateTimeInterface|string|
     $approval->save();
 
     return $post;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Analytics helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A target already published on the channel at $publishedAt (its post in
+ * $postStatus, published unless a test needs a draft).
+ */
+function publishedTarget(Channel $channel, DateTimeInterface|string $publishedAt, PostStatus $postStatus = PostStatus::Published, array $postAttributes = []): PostTarget
+{
+    $post = Post::factory()->create([
+        'workspace_id' => $channel->workspace_id,
+        'status' => $postStatus,
+        'scheduled_at' => $publishedAt,
+        ...$postAttributes,
+    ]);
+
+    $target = PostTarget::factory()->for($post)->for($channel)->create();
+    $target->forceFill([
+        'status' => PostTargetStatus::Published,
+        'external_post_id' => 'ext_'.$target->id,
+        'url' => 'https://fake.socialflow.test/posts/ext_'.$target->id,
+        'published_at' => $publishedAt,
+    ])->save();
+
+    return $target->refresh();
+}
+
+/**
+ * A stored snapshot. Counters default to 0; bucket_at defaults to captured_at.
+ *
+ * @param  array<string, int>  $counters
+ */
+function snapshotOf(PostTarget $target, array $counters, DateTimeInterface|string $capturedAt, ?MetricCheckpoint $checkpoint = null): PostMetric
+{
+    return PostMetric::factory()->for($target, 'postTarget')->create([
+        'likes' => 0, 'comments' => 0, 'shares' => 0, 'impressions' => 0, 'reach' => 0, 'clicks' => 0,
+        ...$counters,
+        'checkpoint' => $checkpoint,
+        'captured_at' => $capturedAt,
+        'bucket_at' => $checkpoint?->dueAt($target->published_at) ?? $capturedAt,
+    ]);
+}
+
+/**
+ * Serve every platform with the given provider (null = back to config).
+ *
+ * @param  (Closure(SocialProvider): App\Services\Social\SocialProvider)|null  $factory
+ */
+function useProviders(?Closure $factory): void
+{
+    app(SocialProviderManager::class)->resolveUsing($factory);
+}
+
+/**
+ * The FakeProvider with the given failure rates (0..1).
+ *
+ * @param  array<string, float>  $rates
+ */
+function fakeProviderFor(SocialProvider $platform, array $rates = []): FakeProvider
+{
+    $config = config('social.fake');
+    $config['failure_rates'] = [...$config['failure_rates'], ...$rates];
+
+    return new FakeProvider($platform, $config, app(FakeProviderState::class));
 }

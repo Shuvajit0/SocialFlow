@@ -10,6 +10,7 @@ use App\Jobs\PublishToChannel;
 use App\Models\Channel;
 use App\Models\PostTarget;
 use App\Models\Workspace;
+use App\Services\Social\ChannelTokens;
 use App\Services\Social\Data\PublishResult;
 use App\Services\Social\Data\TokenSet;
 use App\Services\Social\FakeProvider;
@@ -181,16 +182,11 @@ it('re-checks the token under the refresh lock so a stale channel copy does not 
     $copyA = Channel::acrossWorkspaces()->find($channel->id);
     $copyB = Channel::acrossWorkspaces()->find($channel->id);
 
-    $job = new class(0) extends PublishToChannel
-    {
-        public function refreshFor(Channel $channel): void
-        {
-            $this->ensureFreshToken($channel, app(SocialProviderManager::class)->for($channel->provider));
-        }
-    };
+    $tokens = app(ChannelTokens::class);
+    $provider = app(SocialProviderManager::class)->for($channel->provider);
 
-    $job->refreshFor($copyA);
-    $job->refreshFor($copyB);
+    $tokens->ensureFresh($copyA, $provider);
+    $tokens->ensureFresh($copyB, $provider);
 
     expect(fakeState()->refreshCount($channel->id))->toBe(1)
         ->and($copyB->access_token)->toBe($copyA->access_token);

@@ -4,6 +4,7 @@ namespace App\Services\Social;
 
 use App\Models\Channel;
 use App\Models\PostTarget;
+use App\Services\Social\Data\ChannelMetrics;
 use App\Services\Social\Data\ConnectedAccount;
 use App\Services\Social\Data\PostMetrics;
 use App\Services\Social\Data\ProviderLimits;
@@ -17,8 +18,8 @@ use App\Services\Social\Exceptions\TokenExpiredException;
 /**
  * One implementation per platform. Resolve through SocialProviderManager.
  *
- * publish(), refreshToken() and fetchAnalytics() must only be called from
- * queue jobs. authorizeUrl() / handleCallback() belong to the user's OAuth
+ * publish(), refreshToken(), fetchAnalytics() and fetchChannelMetrics() must
+ * only be called from queue jobs. authorizeUrl() / handleCallback() belong to the user's OAuth
  * redirect flow and are the only methods called from a controller.
  *
  * Error contract (the publishing engine relies on it):
@@ -59,7 +60,21 @@ interface SocialProvider
      */
     public function publish(PostTarget $target): PublishResult;
 
+    /**
+     * Current lifetime metrics of a published target.
+     *
+     * @throws RateLimitedException
+     * @throws TokenExpiredException
+     */
     public function fetchAnalytics(PostTarget $target): PostMetrics;
+
+    /**
+     * Current account metrics (followers, impressions) of the channel.
+     *
+     * @throws RateLimitedException
+     * @throws TokenExpiredException
+     */
+    public function fetchChannelMetrics(Channel $channel): ChannelMetrics;
 
     public function limits(): ProviderLimits;
 }

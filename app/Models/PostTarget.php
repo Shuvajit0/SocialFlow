@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -97,6 +98,16 @@ class PostTarget extends Model
     public function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
+    }
+
+    /**
+     * Metric snapshots, oldest first.
+     *
+     * @return HasMany<PostMetric, $this>
+     */
+    public function metrics(): HasMany
+    {
+        return $this->hasMany(PostMetric::class)->orderBy('captured_at');
     }
 
     /**

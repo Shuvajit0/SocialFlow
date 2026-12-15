@@ -5,6 +5,7 @@ namespace App\Services\Social;
 use App\Enums\SocialProvider as Platform;
 use App\Models\Channel;
 use App\Models\PostTarget;
+use App\Services\Social\Data\ChannelMetrics;
 use App\Services\Social\Data\ConnectedAccount;
 use App\Services\Social\Data\PostMetrics;
 use App\Services\Social\Data\ProviderLimits;
@@ -15,6 +16,7 @@ use App\Services\Social\Exceptions\PublishFailedException;
 use App\Services\Social\Exceptions\RateLimitedException;
 use App\Services\Social\Exceptions\TokenExpiredException;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -30,6 +32,9 @@ class FakeProvider implements SocialProvider
     private const ADJECTIVES = ['Sunny', 'Urban', 'Golden', 'Bright', 'Green', 'Coastal', 'Happy', 'Swift'];
 
     private const NOUNS = ['Bakery', 'Studio', 'Outfitters', 'Coffee', 'Books', 'Fitness', 'Travels', 'Kitchen'];
+
+    /** Day zero of the fake follower curve. */
+    private const FOLLOWERS_EPOCH = '2026-01-01';
 
     /**
      * @param  array<string, mixed>  $config  config('social.fake')
@@ -129,19 +134,95 @@ class FakeProvider implements SocialProvider
 
     public function fetchAnalytics(PostTarget $target): PostMetrics
     {
-        $publishedAt = $target->published_at ?? now();
-        $hours = max(1, (int) $publishedAt->diffInHours(now(), true));
+        $this->rollReadFailure();
 
-        // Grows quickly in the first day, then flattens out.
+        return $this->postMetricsAt($target, CarbonImmutable::now());
+    }
+
+    public function fetchChannelMetrics(Channel $channel): ChannelMetrics
+    {
+        $this->rollReadFailure();
+
+        return $this->channelMetricsOn($channel, CarbonImmutable::now());
+    }
+
+    /**
+     * Deterministic metrics of a target at a moment: the same target and time
+     * always give the same numbers, and they never go down as time passes.
+     * Each channel has its own typical reach and engagement; a post varies by
+     * about ±10% around it. Also used by `metrics:backfill-fake`.
+     */
+    public function postMetricsAt(PostTarget $target, CarbonInterface $at): PostMetrics
+    {
+        $publishedAt = $target->published_at ?? $at;
+        $hours = max(0.0, $publishedAt->diffInMinutes($at, false) / 60);
+
+        // Grows quickly in the first day, flat after a week.
         $growth = min(1.0, log(1 + $hours) / log(1 + 24 * 7));
-        $impressions = (int) round(random_int(500, 5_000) * (0.2 + 0.8 * $growth));
-        $reach = (int) round($impressions * random_int(55, 90) / 100);
-        $likes = (int) round($reach * random_int(2, 8) / 100);
-        $comments = (int) round($likes * random_int(3, 15) / 100);
-        $shares = (int) round($likes * random_int(2, 10) / 100);
-        $clicks = (int) round($reach * random_int(1, 4) / 100);
+        $share = 0.15 + 0.85 * $growth;
 
-        return new PostMetrics($likes, $comments, $shares, $impressions, $reach, $clicks, CarbonImmutable::now());
+        $channelReach = 800 + self::noise("channel-reach:{$target->channel_id}") * 3_200;
+        $channelRate = 0.02 + self::noise("channel-rate:{$target->channel_id}") * 0.04;
+
+        $reach = (int) round($channelReach * (0.9 + 0.2 * self::noise("post-reach:{$target->id}")) * $share);
+        $rate = $channelRate * (0.8 + 0.4 * self::noise("post-rate:{$target->id}"));
+        $impressions = (int) round($reach * (1.2 + 0.4 * self::noise("post-impressions:{$target->id}")));
+        $engagements = $reach * $rate;
+
+        return new PostMetrics(
+            likes: (int) round($engagements * 0.8),
+            comments: (int) round($engagements * 0.12),
+            shares: (int) round($engagements * 0.08),
+            impressions: $impressions,
+            reach: $reach,
+            clicks: (int) round($reach * (0.01 + 0.02 * self::noise("post-clicks:{$target->id}"))),
+            capturedAt: CarbonImmutable::instance($at),
+        );
+    }
+
+    /**
+     * Deterministic account metrics of a channel on a (UTC) day. Followers
+     * grow slowly and never shrink; impressions vary day to day.
+     */
+    public function channelMetricsOn(Channel $channel, CarbonInterface $day): ChannelMetrics
+    {
+        $date = CarbonImmutable::instance($day)->utc();
+        $days = max(0, (int) CarbonImmutable::parse(self::FOLLOWERS_EPOCH, 'UTC')->diffInDays($date->startOfDay(), false));
+
+        $base = 500 + self::noise("followers:{$channel->id}") * 19_500;
+        // 0.1% to 0.5% of the base per day.
+        $daily = $base * (0.001 + 0.004 * self::noise("followers-growth:{$channel->id}"));
+        $followers = (int) floor($base + $daily * $days);
+        $impressions = (int) round($followers * (0.4 + 0.8 * self::noise("impressions:{$channel->id}:{$date->toDateString()}")));
+
+        return new ChannelMetrics($followers, $impressions, $date);
+    }
+
+    /**
+     * Stable pseudo-random float in [0, 1) for a key (no global RNG state).
+     */
+    public static function noise(string $key): float
+    {
+        return hexdec(substr(hash('sha256', $key), 0, 8)) / 0x1_0000_0000;
+    }
+
+    /**
+     * Metric reads can be rate limited or hit a revoked token too.
+     *
+     * @throws RateLimitedException
+     * @throws TokenExpiredException
+     */
+    protected function rollReadFailure(): void
+    {
+        $roll = $this->roll();
+
+        if ($roll < $this->rate('rate_limit')) {
+            throw new RateLimitedException((int) ($this->config['rate_limit_retry_after'] ?? 120), 'Fake: rate limit reached.');
+        }
+
+        if ($roll < $this->rate('rate_limit') + $this->rate('token_expired')) {
+            throw new TokenExpiredException('Fake: access token expired or revoked.');
+        }
     }
 
     /**

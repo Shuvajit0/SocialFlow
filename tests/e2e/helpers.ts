@@ -12,6 +12,13 @@ export const TEAMMATE = { email: 'teammate@example.com', password: 'password' };
 export const EDITOR = { email: 'editor@example.com', password: 'password' };
 export const APPROVER = { email: 'approver@example.com', password: 'password' };
 
+/** Owner and client of the workspace with backfilled analytics (E2eSeeder::seedAnalytics). */
+export const ANALYST = { email: 'analytics@example.com', password: 'password' };
+export const ANALYTICS_CLIENT = {
+    email: 'analytics-client@example.com',
+    password: 'password',
+};
+
 export const OWNER_WORKSPACE = 'Dhaka Bakes HQ';
 export const TEAMMATE_WORKSPACE = "Teammate's Workspace";
 

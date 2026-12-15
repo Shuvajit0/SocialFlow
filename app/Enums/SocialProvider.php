@@ -20,6 +20,15 @@ enum SocialProvider: string
         return 'publish-'.$this->value;
     }
 
+    /**
+     * The Horizon queue that metrics sync jobs for this provider run on. Kept
+     * apart from the publish queues, so a metrics backlog never delays posts.
+     */
+    public function metricsQueue(): string
+    {
+        return 'metrics-'.$this->value;
+    }
+
     public function label(): string
     {
         return match ($this) {

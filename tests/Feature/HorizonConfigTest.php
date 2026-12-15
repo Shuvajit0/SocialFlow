@@ -12,3 +12,14 @@ it('runs the MVP platform publish queues under Horizon', function () {
     expect(config('horizon.defaults.supervisor-default.queue'))->toBe(['default', 'media'])
         ->and(config('horizon.defaults.supervisor-publish.connection'))->toBe('redis');
 });
+
+it('runs a metrics queue per platform under its own supervisor', function () {
+    $queues = config('horizon.defaults.supervisor-metrics.queue');
+
+    foreach (SocialProvider::cases() as $provider) {
+        expect($queues)->toContain($provider->metricsQueue())
+            ->and(config('horizon.defaults.supervisor-publish.queue'))->not->toContain($provider->metricsQueue());
+    }
+
+    expect(config('horizon.defaults.supervisor-metrics.connection'))->toBe('redis');
+});

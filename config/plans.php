@@ -15,6 +15,12 @@
 | max_clients: client (guest) members plus pending client invitations. Clients
 | never use a seat. null = unlimited.
 |
+| metrics: how often analytics are read from the platforms (docs/PLAN.md,
+| "Analytics dashboard"). post_checkpoints are the snapshots taken after a
+| post is published (1h, 24h, 7d); channel_sync_every_days is how often
+| followers are read (null = never). The platform_* keys override them per
+| platform: X charges for API reads, so smaller plans read it less often.
+|
 */
 
 return [
@@ -24,18 +30,42 @@ return [
         'free' => [
             'max_members' => 1,
             'max_clients' => 1,
+            'metrics' => [
+                'post_checkpoints' => ['24h', '7d'],
+                'platform_post_checkpoints' => ['x' => ['7d']],
+                'channel_sync_every_days' => 1,
+                'platform_channel_sync_every_days' => ['x' => 7],
+            ],
         ],
         'starter' => [
             'max_members' => 5,
             'max_clients' => 3,
+            'metrics' => [
+                'post_checkpoints' => ['1h', '24h', '7d'],
+                'platform_post_checkpoints' => ['x' => ['7d']],
+                'channel_sync_every_days' => 1,
+                'platform_channel_sync_every_days' => ['x' => 7],
+            ],
         ],
         'pro' => [
             'max_members' => 15,
             'max_clients' => 10,
+            'metrics' => [
+                'post_checkpoints' => ['1h', '24h', '7d'],
+                'platform_post_checkpoints' => ['x' => ['24h', '7d']],
+                'channel_sync_every_days' => 1,
+                'platform_channel_sync_every_days' => ['x' => 3],
+            ],
         ],
         'agency' => [
             'max_members' => null,
             'max_clients' => null,
+            'metrics' => [
+                'post_checkpoints' => ['1h', '24h', '7d'],
+                'platform_post_checkpoints' => ['x' => ['24h', '7d']],
+                'channel_sync_every_days' => 1,
+                'platform_channel_sync_every_days' => ['x' => 1],
+            ],
         ],
     ],
 ];

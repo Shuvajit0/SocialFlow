@@ -5,6 +5,7 @@ import Heading from '@/components/heading';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { statusStyle } from '@/lib/post-status';
 import { cn } from '@/lib/utils';
 import { index } from '@/routes/posts';
 import type { PostStatus, TargetStatus } from '@/types/posts';
@@ -13,6 +14,7 @@ type PostRow = {
     id: number;
     excerpt: string;
     status: PostStatus;
+    group_uuid: string | null;
     scheduled_at: string | null;
     scheduled_local: string | null;
     timezone: string;
@@ -45,22 +47,6 @@ const tabLabel: Record<string, string> = {
     published: 'Published',
     failed: 'Failed',
     partially_published: 'Partially published',
-};
-
-const statusStyle: Record<PostStatus, string> = {
-    draft: 'bg-muted text-muted-foreground',
-    pending_approval:
-        'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200',
-    approved:
-        'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200',
-    scheduled: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200',
-    publishing:
-        'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
-    published:
-        'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200',
-    partially_published:
-        'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200',
-    failed: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
 };
 
 const targetDot: Record<TargetStatus, string> = {
@@ -209,6 +195,16 @@ export default function Posts({
                                         >
                                             {post.status.replace('_', ' ')}
                                         </Badge>
+                                        {post.group_uuid && (
+                                            <Badge
+                                                variant="outline"
+                                                title={`Queued together (group ${post.group_uuid.slice(0, 8)})`}
+                                                className="font-mono text-[10px]"
+                                            >
+                                                Queue group{' '}
+                                                {post.group_uuid.slice(0, 4)}
+                                            </Badge>
+                                        )}
                                         <span className="text-xs text-muted-foreground">
                                             {post.scheduled_local
                                                 ? `${post.scheduled_local} · ${post.timezone.replaceAll('_', ' ')}`

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import {
     BookOpen,
+    CalendarDays,
     FolderGit2,
     ImageIcon,
     LayoutGrid,
@@ -20,7 +21,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { calendar, dashboard } from '@/routes';
 import { index as channelsIndex } from '@/routes/channels';
 import { index as mediaIndex } from '@/routes/media';
 import { index as postsIndex } from '@/routes/posts';
@@ -36,6 +37,11 @@ const mainNavItems: NavItem[] = [
         title: 'Posts',
         href: postsIndex(),
         icon: PenSquare,
+    },
+    {
+        title: 'Calendar',
+        href: calendar(),
+        icon: CalendarDays,
     },
     {
         title: 'Channels',

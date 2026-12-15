@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\MediaType;
 use App\Enums\PostStatus;
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
+use App\Http\Requests\Posts\ReschedulePostRequest;
 use App\Http\Requests\Posts\SavePostRequest;
 use App\Models\Channel;
 use App\Models\Media;
@@ -16,8 +17,10 @@ use App\Services\Posts\PostWorkflow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * Posts list and composer. Saving goes through PostComposer; nothing here
@@ -64,6 +67,7 @@ class PostController extends Controller
                 'id' => $post->id,
                 'excerpt' => str($post->content)->squish()->limit(180)->toString(),
                 'status' => $post->status->value,
+                'group_uuid' => $post->group_uuid,
                 'scheduled_at' => $post->scheduled_at?->toIso8601String(),
                 'scheduled_local' => $post->scheduledAtLocal()?->format('M j, Y g:i A'),
                 'timezone' => $post->timezone,
@@ -121,9 +125,39 @@ class PostController extends Controller
         return $this->save($request, $composer, $post);
     }
 
+    public function reschedule(ReschedulePostRequest $request, Post $post, PostComposer $composer): RedirectResponse
+    {
+        abort_unless($this->canEditContent($request), 403);
+
+        $post = $composer->reschedule($post, $request->string('scheduled_at')->toString(), $request->string('timezone')->toString());
+
+        return back()->with('status', 'Moved to '.$post->scheduledAtLocal()?->format('M j, Y g:i A').' ('.$post->timezone.').');
+    }
+
     protected function save(SavePostRequest $request, PostComposer $composer, ?Post $post): RedirectResponse
     {
         $data = $request->validated();
+
+        if ($request->action() === PostWorkflow::ACTION_QUEUE) {
+            $posts = $composer->queue(
+                post: $post,
+                author: $request->user(),
+                content: $data['content'],
+                channels: $request->channels(),
+                overrides: $request->overrides(),
+                mediaIds: array_map('intval', $data['media_ids'] ?? []),
+            );
+
+            $channels = $request->channels()->keyBy('id');
+            $summary = $posts->map(function (Post $p) use ($channels) {
+                $name = $channels->get($p->targets()->value('channel_id'))?->name;
+
+                return $name.' at '.$p->scheduledAtLocal()?->format('M j g:i A').' ('.$p->timezone.')';
+            })->implode('; ');
+
+            return redirect()->route('posts.index', ['tab' => 'scheduled'])
+                ->with('status', 'Queued '.$posts->count().' '.str('post')->plural($posts->count()).': '.$summary.'.');
+        }
 
         $post = $composer->save(
             post: $post,
@@ -183,8 +217,40 @@ class PostController extends Controller
             'timezone' => $post?->timezone ?? ($request->user()->timezone ?: 'UTC'),
             'uploadedMediaId' => $request->session()->get('uploaded_media_id'),
             'accept' => collect(config('media.types'))->pluck('mimes')->flatten()->implode(','),
+            'prefill' => $post === null ? $this->prefill($request) : null,
             'status' => $request->session()->get('status'),
         ]);
+    }
+
+    /**
+     * Calendar "click an empty slot": ?scheduled_at=Y-m-d\TH:i&timezone=...
+     * Anything malformed is ignored.
+     *
+     * @return array{scheduled_at: string, timezone: string|null}|null
+     */
+    protected function prefill(Request $request): ?array
+    {
+        $at = $request->query('scheduled_at');
+
+        if (! is_string($at) || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $at) !== 1) {
+            return null;
+        }
+
+        try {
+            // Round-trip: rejects overflowing values such as month 13.
+            if (Carbon::createFromFormat('!Y-m-d\TH:i', $at)?->format('Y-m-d\TH:i') !== $at) {
+                return null;
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        $timezone = $request->query('timezone');
+
+        return [
+            'scheduled_at' => $at,
+            'timezone' => is_string($timezone) && in_array($timezone, timezone_identifiers_list(), true) ? $timezone : null,
+        ];
     }
 
     /**

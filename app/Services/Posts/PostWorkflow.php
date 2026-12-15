@@ -22,15 +22,18 @@ class PostWorkflow
 
     public const ACTION_PUBLISH_NOW = 'publish_now';
 
+    /** Schedule at each channel's next free queue slot (QueueScheduler). */
+    public const ACTION_QUEUE = 'queue';
+
     /** @var array<int, string> */
-    public const ACTIONS = [self::ACTION_DRAFT, self::ACTION_SCHEDULE, self::ACTION_PUBLISH_NOW];
+    public const ACTIONS = [self::ACTION_DRAFT, self::ACTION_SCHEDULE, self::ACTION_PUBLISH_NOW, self::ACTION_QUEUE];
 
     public function statusFor(string $action, Post $post, User $user): PostStatus
     {
         return match ($action) {
             self::ACTION_DRAFT => PostStatus::Draft,
             // Approval gate goes here (PostStatus::PendingApproval).
-            self::ACTION_SCHEDULE, self::ACTION_PUBLISH_NOW => PostStatus::Scheduled,
+            self::ACTION_SCHEDULE, self::ACTION_PUBLISH_NOW, self::ACTION_QUEUE => PostStatus::Scheduled,
         };
     }
 }

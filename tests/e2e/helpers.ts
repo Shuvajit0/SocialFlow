@@ -1,0 +1,75 @@
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+export const SCREENSHOTS = 'tests/e2e/screenshots';
+
+export const USER = { email: 'e2e@example.com', password: 'password' };
+
+/** The e2e user's timezone (E2eSeeder::TIMEZONE). */
+export const TZ = 'Asia/Dhaka';
+
+export async function login(page: Page): Promise<void> {
+    await page.goto('/login');
+    await page.locator('#email').fill(USER.email);
+    await page.locator('#password').fill(USER.password);
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+}
+
+/** Today in the user's timezone, "YYYY-MM-DD". */
+export function todayInTz(): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(
+        new Date(),
+    );
+}
+
+export function addDays(ymd: string, days: number): string {
+    const [y, m, d] = ymd.split('-').map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d + days));
+
+    return date.toISOString().slice(0, 10);
+}
+
+/** "2027-03-10" + "10:00" -> "Mar 10, 2027 10:00 AM" (posts list format). */
+export function listFormat(ymd: string, hhmm: string): string {
+    const [y, m, d] = ymd.split('-').map(Number);
+    const [h, min] = hhmm.split(':').map(Number);
+    const month = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', {
+        month: 'short',
+        timeZone: 'UTC',
+    });
+
+    return `${month} ${d}, ${y} ${h % 12 === 0 ? 12 : h % 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * Drag with real mouse events, in small steps (dnd-kit's pointer sensor
+ * needs movement past its 5px activation distance).
+ */
+export async function dragTo(
+    page: Page,
+    source: ReturnType<Page['locator']>,
+    target: ReturnType<Page['locator']>,
+): Promise<void> {
+    const from = await source.boundingBox();
+    const to = await target.boundingBox();
+
+    if (!from || !to) {
+        throw new Error('Drag source or target is not visible.');
+    }
+
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+        from.x + from.width / 2 + 10,
+        from.y + from.height / 2 + 10,
+        { steps: 5 },
+    );
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+        steps: 20,
+    });
+    await page.mouse.move(to.x + to.width / 2 + 2, to.y + to.height / 2 + 2, {
+        steps: 2,
+    });
+    await page.mouse.up();
+}

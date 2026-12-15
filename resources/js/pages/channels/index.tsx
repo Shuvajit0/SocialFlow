@@ -1,9 +1,10 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
+import { Settings } from 'lucide-react';
 import ChannelController from '@/actions/App/Http/Controllers/ChannelController';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { index } from '@/routes/channels';
+import { index, settings } from '@/routes/channels';
 
 type Channel = {
     id: number;
@@ -74,15 +75,28 @@ export default function Channels({
                                             {providerLabel(channel.provider)}
                                         </p>
                                     </div>
-                                    <Badge
-                                        variant={
-                                            channel.status === 'active'
-                                                ? 'secondary'
-                                                : 'destructive'
-                                        }
-                                    >
-                                        {statusLabel[channel.status]}
-                                    </Badge>
+                                    <div className="flex items-center gap-2">
+                                        <Badge
+                                            variant={
+                                                channel.status === 'active'
+                                                    ? 'secondary'
+                                                    : 'destructive'
+                                            }
+                                        >
+                                            {statusLabel[channel.status]}
+                                        </Badge>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            asChild
+                                        >
+                                            <Link
+                                                href={settings.url(channel.id)}
+                                            >
+                                                <Settings /> Queue slots
+                                            </Link>
+                                        </Button>
+                                    </div>
                                 </li>
                             ))}
                         </ul>

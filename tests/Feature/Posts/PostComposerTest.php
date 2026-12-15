@@ -309,3 +309,25 @@ it('never publishes a post whose media was removed', function () {
         ->and(fakeState()->publishCalls)->toBe(0)
         ->and(freshPost($post)->status)->toBe(PostStatus::Failed);
 });
+
+/*
+| Calendar prefill
+*/
+
+it('prefills the composer from the calendar query', function () {
+    $this->actingAs($this->user)
+        ->get(route('posts.create', ['scheduled_at' => '2027-03-10T14:30', 'timezone' => 'Asia/Dhaka']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('prefill.scheduled_at', '2027-03-10T14:30')
+            ->where('prefill.timezone', 'Asia/Dhaka'));
+});
+
+it('ignores a malformed prefill', function (array $query) {
+    $this->actingAs($this->user)
+        ->get(route('posts.create', $query))
+        ->assertInertia(fn (Assert $page) => $page->where('prefill', null));
+})->with([
+    [['scheduled_at' => 'tomorrow']],
+    [['scheduled_at' => '2027-13-45T99:99']],
+    [[]],
+]);

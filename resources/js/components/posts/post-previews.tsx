@@ -11,6 +11,7 @@ import {
     ThumbsUp,
 } from 'lucide-react';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
+import { xDisplayUrl, xUrlSegments } from '@/lib/x-urls';
 import { textLength } from '@/lib/post-validation';
 import { cn } from '@/lib/utils';
 import type { ComposerChannel, ComposerMedia } from '@/types/posts';
@@ -95,6 +96,36 @@ function Body({ text, clamp }: { text: string; clamp?: number }) {
             {shown}
             {shown !== text && (
                 <span className="text-muted-foreground">See more</span>
+            )}
+        </p>
+    );
+}
+
+/**
+ * X shows links shortened (no scheme or "www.", at most 23 characters plus
+ * an ellipsis) and in the link colour; the counter already weighs every URL
+ * as 23 characters.
+ */
+function XBody({ text }: { text: string }) {
+    if (text.trim() === '') {
+        return <Body text={text} />;
+    }
+
+    return (
+        <p className="text-sm break-words whitespace-pre-wrap">
+            {xUrlSegments(text).map((part, i) =>
+                part.url ? (
+                    <span
+                        key={i}
+                        className="text-sky-500"
+                        title={part.text}
+                        data-x-url
+                    >
+                        {xDisplayUrl(part.text)}
+                    </span>
+                ) : (
+                    <span key={i}>{part.text}</span>
+                ),
             )}
         </p>
     );
@@ -211,7 +242,7 @@ function XPreview({ channel, text, media }: PreviewProps) {
                         @{handle} · now
                     </span>
                 </p>
-                <Body text={text} />
+                <XBody text={text} />
                 {over && (
                     <p className="text-xs text-destructive">
                         Over X's limit: this would not be accepted.

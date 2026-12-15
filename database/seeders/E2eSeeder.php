@@ -1,0 +1,100 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Enums\PostStatus;
+use App\Enums\PostTargetStatus;
+use App\Enums\SocialProvider;
+use App\Models\Channel;
+use App\Models\Post;
+use App\Models\PostTarget;
+use App\Models\TimeSlot;
+use App\Models\User;
+use App\Support\E2eGuard;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+
+/**
+ * Data for the Playwright suite (tests/e2e). Only ever runs through
+ * `php artisan e2e:prepare --env=e2e`; E2eGuard stops it anywhere else.
+ */
+class E2eSeeder extends Seeder
+{
+    public const EMAIL = 'e2e@example.com';
+
+    public const PASSWORD = 'password';
+
+    public const TIMEZONE = 'Asia/Dhaka';
+
+    public function run(): void
+    {
+        E2eGuard::assertSafe();
+
+        $user = User::factory()->withWorkspace()->create([
+            'name' => 'E2E Owner',
+            'email' => self::EMAIL,
+            'password' => Hash::make(self::PASSWORD),
+            'timezone' => self::TIMEZONE,
+        ]);
+        $workspace = $user->refresh()->currentWorkspace;
+
+        $channel = fn (SocialProvider $provider, string $name) => Channel::factory()->provider($provider)->create([
+            'workspace_id' => $workspace->id,
+            'name' => $name,
+            'avatar' => null,
+        ]);
+
+        $facebook = $channel(SocialProvider::Facebook, 'Dhaka Bakes');
+        $x = $channel(SocialProvider::X, 'Dhaka Bakes (X)');
+        $linkedin = $channel(SocialProvider::LinkedIn, 'Dhaka Bakes Ltd');
+
+        foreach ([$facebook, $x, $linkedin] as $c) {
+            foreach ([1, 2, 3, 4, 5] as $day) {
+                foreach (['10:00', '18:00'] as $time) {
+                    TimeSlot::factory()->create([
+                        'workspace_id' => $workspace->id,
+                        'channel_id' => $c->id,
+                        'day_of_week' => $day,
+                        'time' => $time,
+                        'timezone' => self::TIMEZONE,
+                    ]);
+                }
+            }
+        }
+
+        $today = CarbonImmutable::now(self::TIMEZONE)->startOfDay();
+
+        $post = function (string $content, PostStatus $status, CarbonImmutable $at, array $channels, PostTargetStatus $target = PostTargetStatus::Pending) use ($workspace, $user): Post {
+            $post = Post::factory()->create([
+                'workspace_id' => $workspace->id,
+                'author_id' => $user->id,
+                'content' => $content,
+                'status' => $status,
+                'scheduled_at' => $at,
+                'timezone' => self::TIMEZONE,
+            ]);
+
+            foreach ($channels as $channel) {
+                PostTarget::factory()->for($post)->for($channel)->create(['status' => $target]);
+            }
+
+            return $post;
+        };
+
+        $post('E2E drag me: weekend menu is live! https://www.example.com/menu/weekend-special-offers-2026',
+            PostStatus::Scheduled, $today->addDay()->setTime(10, 0), [$facebook, $x]);
+
+        $post('আজকের অফার: সব পণ্যে ২০% ছাড়! ঢাকার সেরা মিষ্টি এখন আপনার দোরগোড়ায়।',
+            PostStatus::Scheduled, $today->addDays(2)->setTime(18, 0), [$facebook, $linkedin]);
+
+        $post('E2E draft idea: behind the scenes at the bakery',
+            PostStatus::Draft, $today->addDays(3)->setTime(12, 30), [$linkedin]);
+
+        $post('E2E publishing now: fresh bread is out',
+            PostStatus::Publishing, CarbonImmutable::now()->subMinutes(2), [$facebook], PostTargetStatus::Queued);
+
+        $post('E2E published: thank you for 1,000 followers',
+            PostStatus::Published, $today->setTime(8, 0), [$x], PostTargetStatus::Published);
+    }
+}

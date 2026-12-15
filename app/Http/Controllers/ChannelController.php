@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ChannelStatus;
 use App\Enums\SocialProvider as Platform;
-use App\Enums\WorkspaceRole;
+use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
 use App\Models\Channel;
 use App\Services\Social\SocialProviderManager;
 use App\Support\CurrentWorkspace;
@@ -23,6 +23,8 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
  */
 class ChannelController extends Controller
 {
+    use ChecksWorkspaceRole;
+
     public function index(Request $request): Response
     {
         return Inertia::render('channels/index', [
@@ -32,7 +34,7 @@ class ChannelController extends Controller
             'providers' => collect(Platform::cases())
                 ->map(fn (Platform $p) => ['value' => $p->value, 'label' => $p->name])
                 ->values(),
-            'canManage' => $this->canManage($request),
+            'canManage' => $this->canManageChannels($request),
             'fake' => config('social.driver') === 'fake',
             'status' => $request->session()->get('status'),
         ]);
@@ -40,7 +42,7 @@ class ChannelController extends Controller
 
     public function connect(Request $request, Platform $provider, SocialProviderManager $providers): HttpResponse
     {
-        abort_unless($this->canManage($request), 403);
+        abort_unless($this->canManageChannels($request), 403);
 
         $state = Str::random(40);
         $request->session()->put('channel_oauth_state', [
@@ -54,7 +56,7 @@ class ChannelController extends Controller
 
     public function callback(Request $request, Platform $provider, SocialProviderManager $providers): RedirectResponse
     {
-        abort_unless($this->canManage($request), 403);
+        abort_unless($this->canManageChannels($request), 403);
 
         $expected = $request->session()->pull('channel_oauth_state');
 
@@ -86,13 +88,5 @@ class ChannelController extends Controller
         );
 
         return redirect()->route('channels.index')->with('status', "Connected {$channel->name}.");
-    }
-
-    protected function canManage(Request $request): bool
-    {
-        $workspace = app(CurrentWorkspace::class)->get();
-        $role = $workspace === null ? null : $request->user()->roleIn($workspace);
-
-        return in_array($role, [WorkspaceRole::Owner, WorkspaceRole::Admin], true);
     }
 }

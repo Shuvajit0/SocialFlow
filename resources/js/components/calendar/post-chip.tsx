@@ -59,11 +59,14 @@ export function PostChipBody({
                         />
                     )}
                 </span>
-                {!compact && (
-                    <span className="line-clamp-2 break-words">
-                        {post.excerpt || '(no text)'}
-                    </span>
-                )}
+                <span
+                    className={cn(
+                        'break-words',
+                        compact ? 'line-clamp-1' : 'line-clamp-2',
+                    )}
+                >
+                    {post.excerpt || '(no text)'}
+                </span>
             </span>
         </div>
     );

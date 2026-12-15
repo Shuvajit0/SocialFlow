@@ -12,6 +12,7 @@ use App\Models\PostTarget;
 use App\Models\TimeSlot;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceInvitation;
 use App\Services\Social\FakeProviderState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -222,4 +223,46 @@ function postOn(array $channels, PostStatus $status, DateTimeInterface|string|nu
     }
 
     return $post;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Team helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A pending invitation with a known plain token.
+ *
+ * @return array{0: WorkspaceInvitation, 1: string}
+ */
+function invitationFor(Workspace $workspace, string $email, WorkspaceRole $role = WorkspaceRole::Editor, array $attributes = []): array
+{
+    $token = Str::random(40);
+    $invitation = WorkspaceInvitation::factory()->withToken($token)->create([
+        'workspace_id' => $workspace->id,
+        'email' => $email,
+        'role' => $role,
+        ...$attributes,
+    ]);
+
+    return [$invitation, $token];
+}
+
+function acceptLink(WorkspaceInvitation $invitation, string $token): string
+{
+    return $invitation->acceptUrl($token);
+}
+
+/**
+ * A workspace (on the given plan) and its billing owner.
+ *
+ * @return array{0: Workspace, 1: User}
+ */
+function teamWorkspace(string $plan = 'pro'): array
+{
+    $owner = User::factory()->create();
+    $workspace = Workspace::factory()->ownedBy($owner)->create(['plan' => $plan]);
+
+    return [$workspace, $owner->fresh()];
 }

@@ -56,6 +56,8 @@ export default defineConfig({
         ignorePatterns: [
             '.github/**',
             'composer.json',
+            // Planning docs keep their compact tables.
+            'docs/**',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
         ],

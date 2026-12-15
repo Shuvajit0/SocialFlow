@@ -7,11 +7,13 @@ import {
     LayoutGrid,
     PenSquare,
     Share2,
+    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 import {
     Sidebar,
     SidebarContent,
@@ -25,6 +27,7 @@ import { calendar, dashboard } from '@/routes';
 import { index as channelsIndex } from '@/routes/channels';
 import { index as mediaIndex } from '@/routes/media';
 import { index as postsIndex } from '@/routes/posts';
+import { index as membersIndex } from '@/routes/members';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -52,6 +55,11 @@ const mainNavItems: NavItem[] = [
         title: 'Media',
         href: mediaIndex(),
         icon: ImageIcon,
+    },
+    {
+        title: 'Team',
+        href: membersIndex(),
+        icon: Users,
     },
 ];
 
@@ -81,6 +89,7 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <WorkspaceSwitcher />
             </SidebarHeader>
 
             <SidebarContent>

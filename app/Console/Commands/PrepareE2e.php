@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Support\E2eGuard;
+use App\Support\EnvFileKey;
 use Database\Seeders\E2eSeeder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -25,6 +26,13 @@ class PrepareE2e extends Command
             $this->error($e->getMessage());
 
             return self::FAILURE;
+        }
+
+        // No key is committed for e2e: generate one into .env.e2e on first run.
+        // The `php artisan serve` started afterwards reads it from the file.
+        if (blank(config('app.key'))) {
+            config(['app.key' => EnvFileKey::ensure($this->laravel->environmentFilePath())]);
+            $this->info('Generated APP_KEY in '.$this->laravel->environmentFile().'.');
         }
 
         if (! file_exists($path)) {

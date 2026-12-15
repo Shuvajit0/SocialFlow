@@ -11,9 +11,10 @@ import { store } from '@/routes/register';
 
 type Props = {
     passwordRules: string;
+    email?: string | null;
 };
 
-export default function Register({ passwordRules }: Props) {
+export default function Register({ passwordRules, email }: Props) {
     return (
         <>
             <Head title="Register" />
@@ -53,6 +54,7 @@ export default function Register({ passwordRules }: Props) {
                                     tabIndex={2}
                                     autoComplete="email"
                                     name="email"
+                                    defaultValue={email ?? undefined}
                                     placeholder="email@example.com"
                                 />
                                 <InputError message={errors.email} />

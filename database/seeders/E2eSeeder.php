@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\PostTarget;
 use App\Models\TimeSlot;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\E2eGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -27,6 +28,9 @@ class E2eSeeder extends Seeder
 
     public const TIMEZONE = 'Asia/Dhaka';
 
+    /** A second user with their own workspace, invited by the owner in team.spec.ts. */
+    public const TEAMMATE_EMAIL = 'teammate@example.com';
+
     public function run(): void
     {
         E2eGuard::assertSafe();
@@ -38,6 +42,15 @@ class E2eSeeder extends Seeder
             'timezone' => self::TIMEZONE,
         ]);
         $workspace = $user->refresh()->currentWorkspace;
+        $workspace->update(['name' => 'Dhaka Bakes HQ', 'plan' => 'pro']);
+
+        $teammate = User::factory()->create([
+            'name' => 'E2E Teammate',
+            'email' => self::TEAMMATE_EMAIL,
+            'password' => Hash::make(self::PASSWORD),
+            'timezone' => self::TIMEZONE,
+        ]);
+        Workspace::createFor($teammate, "Teammate's Workspace");
 
         $channel = fn (SocialProvider $provider, string $name) => Channel::factory()->provider($provider)->create([
             'workspace_id' => $workspace->id,

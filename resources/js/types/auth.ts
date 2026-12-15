@@ -10,6 +10,26 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type WorkspaceRole =
+    | 'owner'
+    | 'admin'
+    | 'editor'
+    | 'approver'
+    | 'client';
+
+export type WorkspaceSummary = {
+    id: number;
+    name: string;
+    role: WorkspaceRole;
+};
+
+export type CurrentWorkspace = {
+    id: number;
+    name: string;
+    slug: string;
+    role: WorkspaceRole | null;
+};
+
 export type Auth = {
     user: User;
 };

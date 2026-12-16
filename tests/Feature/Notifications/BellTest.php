@@ -185,7 +185,8 @@ it('saves email preferences per type', function () {
     $this->actingAs($this->user)->get(route('notifications.settings.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/notifications')
-            ->has('types', count(NotificationType::cases()))
+            // The scheduled report is turned off per workspace, not here.
+            ->has('types', count(NotificationType::configurableCases()))
             ->where('types.0.key', 'approval_requested')
             ->where('types.0.email', true));
 
@@ -196,7 +197,8 @@ it('saves email preferences per type', function () {
     $user = $this->user->fresh();
     expect(NotificationPreferences::wantsEmail($user, NotificationType::ApprovalRequested))->toBeFalse()
         ->and(NotificationPreferences::wantsEmail($user, NotificationType::PostCommented))->toBeTrue()
-        ->and(NotificationPreferences::wantsEmail($user, NotificationType::PostRejected))->toBeFalse();
+        ->and(NotificationPreferences::wantsEmail($user, NotificationType::PostRejected))->toBeFalse()
+        ->and(NotificationPreferences::wantsEmail($user, NotificationType::ScheduledReport))->toBeTrue();
 });
 
 it('rejects unknown preference keys', function () {

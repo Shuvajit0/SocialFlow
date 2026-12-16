@@ -21,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // One-click unsubscribe (RFC 8058): mail clients POST without a CSRF
+        // token. The route is protected by its signature instead.
+        $middleware->validateCsrfTokens(except: ['reports/unsubscribe/*']);
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,

@@ -6,6 +6,7 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { watchForCjk } from '@/lib/cjk-fonts';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -45,3 +46,6 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// CJK fonts: a lazy chunk, loaded only when a page shows CJK text.
+watchForCjk();

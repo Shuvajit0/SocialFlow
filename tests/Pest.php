@@ -18,6 +18,8 @@ use App\Models\TimeSlot;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use App\Services\Reports\Pdf\ChromePdfRenderer;
+use App\Services\Reports\Pdf\PdfRenderer;
 use App\Services\Social\FakeProvider;
 use App\Services\Social\FakeProviderState;
 use App\Services\Social\SocialProviderManager;
@@ -25,6 +27,8 @@ use App\Support\ApprovalSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 /*
@@ -404,4 +408,66 @@ function fakeProviderFor(SocialProvider $platform, array $rates = []): FakeProvi
     $config['failure_rates'] = [...$config['failure_rates'], ...$rates];
 
     return new FakeProvider($platform, $config, app(FakeProviderState::class));
+}
+
+/*
+|--------------------------------------------------------------------------
+| Report helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * The real Chrome renderer, or skip when no Chrome binary is installed
+ * (never skipped on CI: there it fails instead).
+ */
+function realChromeRenderer(): ChromePdfRenderer
+{
+    $binary = ChromePdfRenderer::findBinary(env('REPORTS_CHROME_PATH') ?: null);
+
+    if ($binary === null) {
+        if (env('CI')) {
+            test()->fail('No Chrome binary on CI: set REPORTS_CHROME_PATH.');
+        }
+
+        test()->markTestSkipped('No Chrome / Chromium binary installed.');
+    }
+
+    $renderer = new ChromePdfRenderer($binary, 60);
+    app()->instance(PdfRenderer::class, $renderer);
+
+    return $renderer;
+}
+
+/**
+ * Run a poppler tool (pdftotext / pdffonts) on PDF bytes.
+ */
+function popplerOn(string $tool, string $pdf, array $args = []): string
+{
+    if ((new ExecutableFinder)->find($tool) === null) {
+        if (env('CI')) {
+            test()->fail("{$tool} is missing on CI (install poppler-utils).");
+        }
+
+        test()->markTestSkipped("{$tool} (poppler-utils) is not installed.");
+    }
+
+    $file = tempnam(sys_get_temp_dir(), 'pdf');
+    file_put_contents($file, $pdf);
+
+    try {
+        $process = new Process([$tool, ...$args, $file, ...($tool === 'pdftotext' ? ['-'] : [])]);
+        $process->mustRun();
+
+        return $process->getOutput();
+    } finally {
+        @unlink($file);
+    }
+}
+
+/**
+ * NFC, no whitespace: pdftotext may split or reorder spaces (RTL, conjuncts).
+ */
+function squashText(string $text): string
+{
+    return (string) preg_replace('/\s+/u', '', Normalizer::normalize($text, Normalizer::FORM_C) ?: $text);
 }

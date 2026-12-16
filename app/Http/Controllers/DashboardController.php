@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReportKind;
+use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
+use App\Jobs\GenerateReportPdf;
 use App\Models\Channel;
+use App\Models\Report;
 use App\Services\Analytics\AnalyticsDashboard;
 use App\Services\Analytics\DateRange;
 use App\Services\Analytics\PostInsights;
@@ -68,6 +72,32 @@ class DashboardController extends Controller
             'analytics' => $dashboard->build($range, $channel),
             // Last 90 days, 7d snapshots only: independent of `range`.
             'insights' => $insights->build($timezone, $channel?->id, $platform),
+            'reports' => $this->recentReports($request),
         ]);
+    }
+
+    /**
+     * The user's own PDF reports and the workspace's scheduled ones whose
+     * download links are still valid, newest first.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function recentReports(Request $request): array
+    {
+        return Report::query()
+            ->where('created_at', '>=', now()->subDays((int) config('reports.link_days', 7)))
+            ->where(fn ($q) => $q->where('requested_by', $request->user()->id)->orWhere('kind', ReportKind::Scheduled))
+            ->latest('id')
+            ->limit(10)
+            ->get()
+            ->map(fn (Report $r) => [
+                'id' => $r->id,
+                'kind' => $r->kind->value,
+                'status' => $r->status->value,
+                'label' => GenerateReportPdf::periodLabel($r),
+                'created_at' => $r->created_at?->toIso8601String(),
+                'download_url' => $r->status === ReportStatus::Ready ? $r->downloadUrl() : null,
+            ])
+            ->all();
     }
 }

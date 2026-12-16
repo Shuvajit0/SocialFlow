@@ -250,6 +250,22 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+
+        // PDF reports (headless Chrome / Gotenberg) and the scheduled report
+        // email: slow, memory-heavy jobs kept away from the general queue.
+        'supervisor-reports' => [
+            'connection' => 'redis',
+            'queue' => ['reports'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'size',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 3,
+            'timeout' => 180,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -269,6 +285,9 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'supervisor-reports' => [
+                'maxProcesses' => 2,
+            ],
         ],
 
         'local' => [
@@ -279,6 +298,9 @@ return [
                 'maxProcesses' => 3,
             ],
             'supervisor-metrics' => [
+                'maxProcesses' => 1,
+            ],
+            'supervisor-reports' => [
                 'maxProcesses' => 1,
             ],
         ],

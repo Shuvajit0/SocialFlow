@@ -25,6 +25,7 @@ import {
     effectiveContent,
     textLength,
 } from '@/lib/post-validation';
+import { debouncedCjkCheck } from '@/lib/cjk-fonts';
 import { statusLabel } from '@/lib/post-status';
 import { cn } from '@/lib/utils';
 import { create, index } from '@/routes/posts';
@@ -91,6 +92,8 @@ export default function Composer({
     const editable = post?.editable ?? true;
     const isDraft = post === null || post.status === 'draft';
 
+    // Load the CJK font chunk if the user types CJK (300 ms debounce).
+    const [cjkCheck] = useState(() => debouncedCjkCheck());
     const form = useForm<FormData>({
         action: 'draft',
         content: post?.content ?? '',
@@ -424,6 +427,8 @@ export default function Composer({
                                 value={editorValue}
                                 disabled={editorDisabled}
                                 onChange={(e) => {
+                                    cjkCheck(e.target.value);
+
                                     if (currentChannel) {
                                         setData('overrides', {
                                             ...data.overrides,

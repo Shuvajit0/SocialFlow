@@ -2,32 +2,162 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WorkspaceRole;
 use App\Models\Channel;
+use App\Models\User;
 use App\Models\Workspace;
+use App\Services\Plans\PlanLimits;
+use App\Services\Reports\ReportPeriods;
 use App\Support\ApprovalSettings;
 use App\Support\CurrentWorkspace;
+use App\Support\ReportBranding;
+use App\Support\ReportSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Workspace settings (owners and admins): the approval workflow.
+ * Workspace settings (owners and admins): the approval workflow, and
+ * reports (PDF logo; the scheduled report email on Pro / Agency).
  */
 class WorkspaceSettingsController extends Controller
 {
-    public function edit(): Response
+    public function edit(PlanLimits $limits): Response
     {
         $workspace = $this->workspace();
         Gate::authorize('manageSettings', $workspace);
 
+        $schedule = ReportSchedule::fromWorkspace($workspace);
+        $ownerTimezone = $workspace->owner?->timezone ?: 'UTC';
+
         return Inertia::render('workspace-settings/index', [
             'approval' => ApprovalSettings::fromWorkspace($workspace)->toArray(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'provider', 'name']),
+            'reports' => [
+                'schedule' => [
+                    ...$schedule->toArray(),
+                    'week_starts_on' => ReportPeriods::weekStartFor($schedule, $ownerTimezone),
+                ],
+                'allowed' => $limits->scheduledReports($workspace),
+                'upgrade_message' => $limits->scheduledReports($workspace) ? null : $limits->scheduledReportsMessage(),
+                'owner_timezone' => $ownerTimezone,
+                'send_hour' => (int) config('reports.schedule.send_hour', 9),
+                'members' => $workspace->users()->orderBy('name')->get(['users.id', 'users.name', 'users.email'])
+                    ->map(fn (User $u) => [
+                        'id' => $u->id,
+                        'name' => $u->name,
+                        'email' => $u->email,
+                        'role' => $u->pivot->role->value,
+                        'client' => $u->pivot->role === WorkspaceRole::Client,
+                    ])->values(),
+                'logo_url' => ReportBranding::logoDataUri($workspace),
+            ],
         ]);
+    }
+
+    /**
+     * The scheduled report email: frequency, week start, recipients (members
+     * only: user ids of this workspace, never free-form addresses).
+     */
+    public function updateReports(Request $request, PlanLimits $limits): RedirectResponse
+    {
+        $workspace = $this->workspace();
+        Gate::authorize('manageSettings', $workspace);
+
+        $data = $request->validate([
+            'frequency' => ['required', Rule::in(ReportSchedule::FREQUENCIES)],
+            'week_starts_on' => ['nullable', Rule::in(ReportSchedule::WEEK_STARTS)],
+            'recipient_ids' => ['present', 'array', 'max:500'],
+            // Rule::exists bypasses Eloquent scopes: constrain the workspace explicitly.
+            'recipient_ids.*' => ['integer', 'distinct', Rule::exists('workspace_user', 'user_id')->where('workspace_id', $workspace->id)],
+        ]);
+
+        if ($data['frequency'] !== 'off' && ! $limits->scheduledReports($workspace)) {
+            throw ValidationException::withMessages(['frequency' => $limits->scheduledReportsMessage()]);
+        }
+
+        if ($data['frequency'] !== 'off' && $data['recipient_ids'] === []) {
+            throw ValidationException::withMessages(['recipient_ids' => 'Choose at least one member to send the report to.']);
+        }
+
+        DB::transaction(function () use ($workspace, $data): void {
+            $locked = Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
+
+            (new ReportSchedule(
+                frequency: $data['frequency'],
+                weekStartsOn: $data['week_starts_on'] ?? null,
+                recipientIds: array_values(array_map('intval', $data['recipient_ids'])),
+            ))->saveTo($locked);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Report settings saved.']);
+
+        return back();
+    }
+
+    /**
+     * The logo on PDF reports (PNG / JPEG, ≤ 1 MB), on the media disk.
+     */
+    public function storeLogo(Request $request): RedirectResponse
+    {
+        $workspace = $this->workspace();
+        Gate::authorize('manageSettings', $workspace);
+
+        $request->validate([
+            'logo' => ['required', 'file', 'image', 'mimetypes:image/png,image/jpeg', 'max:1024', 'dimensions:max_width=2000,max_height=2000'],
+        ]);
+
+        $file = $request->file('logo');
+        $mime = (string) $file->getMimeType();
+        abort_unless(in_array($mime, ReportBranding::MIMES, true), 422);
+
+        $disk = (string) config('media.disk', 'local');
+        $path = $file->storeAs("workspaces/{$workspace->id}/branding", Str::uuid().($mime === 'image/png' ? '.png' : '.jpg'), $disk);
+
+        $old = DB::transaction(function () use ($workspace, $disk, $path, $mime): ?array {
+            $locked = Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
+            $old = ReportBranding::logo($locked);
+            ReportBranding::saveLogo($locked, ['disk' => $disk, 'path' => (string) $path, 'mime' => $mime]);
+
+            return $old;
+        });
+
+        if ($old !== null) {
+            Storage::disk($old['disk'])->delete($old['path']);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Logo saved.']);
+
+        return back();
+    }
+
+    public function destroyLogo(): RedirectResponse
+    {
+        $workspace = $this->workspace();
+        Gate::authorize('manageSettings', $workspace);
+
+        $old = DB::transaction(function () use ($workspace): ?array {
+            $locked = Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
+            $old = ReportBranding::logo($locked);
+            ReportBranding::saveLogo($locked, null);
+
+            return $old;
+        });
+
+        if ($old !== null) {
+            Storage::disk($old['disk'])->delete($old['path']);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Logo removed.']);
+
+        return back();
     }
 
     public function update(Request $request): RedirectResponse

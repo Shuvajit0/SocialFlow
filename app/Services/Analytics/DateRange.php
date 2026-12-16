@@ -49,6 +49,37 @@ final readonly class DateRange
     }
 
     /**
+     * A fixed period of local days [startLocal, endLocal) (a report week or
+     * month), read as of `$now`. The previous period is given explicitly (the
+     * week or calendar month before), and is read as of now − (start −
+     * previousStart), so a post at the same position in either period is
+     * read at the same age.
+     */
+    public static function between(
+        CarbonInterface $startLocal,
+        CarbonInterface $endLocal,
+        CarbonInterface $previousStartLocal,
+        string $timezone,
+        ?CarbonInterface $now = null,
+    ): self {
+        $start = CarbonImmutable::parse($startLocal->format('Y-m-d'), $timezone)->startOfDay();
+        $end = CarbonImmutable::parse($endLocal->format('Y-m-d'), $timezone)->startOfDay();
+        $previousStart = CarbonImmutable::parse($previousStartLocal->format('Y-m-d'), $timezone)->startOfDay();
+        $now = CarbonImmutable::instance($now ?? CarbonImmutable::now())->utc();
+
+        return new self(
+            days: (int) round($start->diffInDays($end)),
+            timezone: $timezone,
+            start: $start->utc(),
+            end: $end->utc(),
+            previousStart: $previousStart->utc(),
+            previousEnd: $start->utc(),
+            now: $now,
+            previousAsOf: $now->subSeconds((int) $previousStart->diffInSeconds($start)),
+        );
+    }
+
+    /**
      * Local dates ("Y-m-d") of the current period, oldest first.
      *
      * @return array<int, string>
@@ -56,8 +87,14 @@ final readonly class DateRange
     public function localDates(): array
     {
         $first = $this->start->setTimezone($this->timezone);
+        $last = $this->localDate($this->end->subSecond());
+        $dates = [];
 
-        return array_map(fn (int $i) => $first->addDays($i)->toDateString(), range(0, $this->days - 1));
+        for ($day = $first; $day->toDateString() <= $last; $day = $day->addDay()) {
+            $dates[] = $day->toDateString();
+        }
+
+        return $dates;
     }
 
     public function localDate(CarbonInterface $moment): string

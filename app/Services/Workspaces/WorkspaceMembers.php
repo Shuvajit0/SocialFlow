@@ -8,6 +8,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Services\Notifications\NotificationCleanup;
 use App\Services\Plans\PlanLimits;
+use App\Support\ReportSchedule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -62,6 +63,13 @@ class WorkspaceMembers
             }
 
             $workspace->users()->detach($member->id);
+
+            // Off the scheduled report list (sending re-checks membership too).
+            $schedule = ReportSchedule::fromWorkspace($workspace);
+
+            if (in_array($member->id, $schedule->recipientIds, true)) {
+                $schedule->withoutRecipient($member->id)->saveTo($workspace);
+            }
 
             // Their bell must not keep links into a workspace they left.
             NotificationCleanup::forMember($workspace->id, $member);

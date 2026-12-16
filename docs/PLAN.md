@@ -211,6 +211,34 @@ Platform API theke metric snapshot niye nijer DB-te rakhbo, tai dashboard fast h
 
 Metric availability platform-bhede alada (jemon X-e read call-e credit khoroch hoy), tai sync frequency plan-onujayi limit korbo.
 
+### Reports (CSV, PDF, scheduled email)
+
+- **CSV:** dashboard-er filter (range + channel) onujayi post-wise row, user-er timezone-e date. Stream hoy (500 kore chunk), shuru-te UTF-8 BOM; `=`, `+`, `-`, `@`, tab diye shuru howa cell-er age `'` (CSV injection).
+- **PDF:** KPI (nyajjo previous period tulona), reach trend (server-e banano SVG), top post, platform, heatmap + best time, content type, workspace naam/logo. Queue job (`reports` queue) media disk-e save kore; download link signed, 7 din, ar shudhu oi workspace-er member (onno workspace ba remove hoya member 403). Shesh hole requester notification pay.
+- **Scheduled email (Pro/Agency):** weekly (workspace setting-e week shuru saturday/sunday/monday; default owner-er timezone theke) ba monthly (1 tarikh), owner-er timezone-e 9 AM. Shudhu member recipient (client shoho), period key diye idempotent, pratyek recipient-ke ekbar-i. Mail-e "Manage email notifications" footer ar signed unsubscribe link (List-Unsubscribe one-click shoho).
+- **Free plan:** PDF footer-e chhoto "Made with SocialFlow" link.
+
+**PDF engine:** dompdf baad, karon HarfBuzz shaping nei, tai Bangla juktakkhor (ক্ষ, ন্ত্র) bhenge jay. Chromium (HarfBuzz) diye render: `REPORTS_PDF_DRIVER=chrome` (local Chrome, DevTools pipe diye) ba `gotenberg` (production-e recommended).
+
+| Option | Bhalo | Kharap |
+| --- | --- | --- |
+| Gotenberg (production) | Worker-e Chrome lage na, alada container, memory limit deya jay | Ekta extra service chalate hoy |
+| Local Chrome (dev/CI/chhoto server) | Kono extra service na | Worker image-e Chromium lagbe, memory beshi |
+| Browsershot | Shohoj API | Worker-e Node + Puppeteer + Chrome sob lagbe |
+| dompdf | Pure PHP | Complex script shaping nei: Bangla/Devanagari/Arabic bhul |
+
+**Font:** Instrument Sans, Hind Siliguri, tarpor Noto Sans Arabic / Hebrew / Devanagari / Thai / Noto Sans / JP / SC / KR (app UI-teo ek-i stack). `php artisan reports:fonts` `@fontsource` theke `resources/fonts/report/`-e copy kore (commit kora, production-e node_modules lage na). Report-e je character ache, shudhu sei subset-er font data: URI hishebe embed hoy; Chrome abar subset kore. Latin-only report kono CJK font embed kore na (~80 KB); 6 ta script-er report ~125 KB. UI-te CJK font CSS alada lazy chunk, CJK text dekha gele tobei load hoy.
+
+**Render security:** JavaScript bondho (`--blink-settings=scriptEnabled=false` + DevTools `Emulation.setScriptExecutionDisabled`), network bondho (host resolver `~NOTFOUND`, mora proxy `127.0.0.1:9` loopback shoho, DevTools `Fetch` diye document chara sob request fail), page-e CSP `default-src 'none'; img-src data:; font-src data:`. Template-e user input shob shomoy escaped.
+
+**Reports: production deploy**
+
+- `REPORTS_PDF_DRIVER=gotenberg`, `GOTENBERG_URL=http://gotenberg:3000`. Container (public na, memory limit ~1 GB):
+  `gotenberg/gotenberg:8 gotenberg --api-timeout=60s --chromium-disable-javascript=true --chromium-allow-list='^(data:|file:///tmp/.*index\.html$)' --chromium-deny-list='^(file|https?|ftp|wss?):'`
+- Ba local Chrome: worker image-e `chromium` (ar `fonts-noto-core`), `REPORTS_CHROME_PATH` set.
+- Horizon `supervisor-reports` (`reports` queue, timeout 180, prod-e 2 process). Scheduler: `reports:dispatch-due` proti 15 minute, `reports:prune` daily.
+- Media disk (R2) web ar worker duitar-i dorkar. `APP_URL` absolute hote hobe (mail-er link, List-Unsubscribe).
+
 ## Security, compliance and billing
 
 - **Token:** OAuth token Laravel `encrypted` cast-e, APP\_KEY rotation plan, log-e kokhono token na.

@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
  * (Channel limits and AI credits will live here too.)
  *
  * Metrics sync frequency: metricCheckpoints() and channelSyncEveryDays().
+ * Reports: scheduledReports() and reportPoweredBy().
  */
 class PlanLimits
 {
@@ -55,6 +56,27 @@ class PlanLimits
             : ($metrics['channel_sync_every_days'] ?? null);
 
         return $days === null ? null : max(1, (int) $days);
+    }
+
+    /**
+     * May the workspace send the weekly / monthly report email?
+     */
+    public function scheduledReports(Workspace $workspace): bool
+    {
+        return (bool) (((array) ($this->plan($workspace)['reports'] ?? []))['scheduled'] ?? false);
+    }
+
+    public function scheduledReportsMessage(): string
+    {
+        return 'Scheduled report emails are available on the Pro and Agency plans. Upgrade to send them automatically.';
+    }
+
+    /**
+     * Does the PDF report carry the "Made with SocialFlow" footer link?
+     */
+    public function reportPoweredBy(Workspace $workspace): bool
+    {
+        return (bool) (((array) ($this->plan($workspace)['reports'] ?? []))['powered_by'] ?? false);
     }
 
     /**

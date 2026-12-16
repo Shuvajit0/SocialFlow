@@ -9,6 +9,11 @@ import { lazy, Suspense } from 'react';
 import PostController from '@/actions/App/Http/Controllers/PostController';
 import { InsightsSection } from '@/components/analytics/insights';
 import {
+    RecentReports,
+    ReportExportMenu,
+} from '@/components/analytics/report-export';
+import type { RecentReport } from '@/components/analytics/report-export';
+import {
     Card,
     CardContent,
     CardDescription,
@@ -60,6 +65,7 @@ type Props = {
     platforms: PlatformOption[];
     analytics: Analytics;
     insights: Insights;
+    reports: RecentReport[];
 };
 
 const ALL = 'all';
@@ -71,6 +77,7 @@ export default function Dashboard({
     platforms,
     analytics,
     insights,
+    reports,
 }: Props) {
     const visit = (next: Partial<Props['filters']>) => {
         const query = { ...filters, ...next };
@@ -156,8 +163,11 @@ export default function Dashboard({
                                 </ToggleGroupItem>
                             ))}
                         </ToggleGroup>
+                        <ReportExportMenu filters={filters} />
                     </div>
                 </div>
+
+                <RecentReports reports={reports} />
 
                 <section className="flex flex-col gap-2">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -413,6 +423,7 @@ function TopPosts({ analytics }: { analytics: Analytics }) {
                                             post.post_id,
                                         )}
                                         className="line-clamp-2 text-sm hover:underline"
+                                        dir="auto"
                                     >
                                         {post.excerpt}
                                     </Link>

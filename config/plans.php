@@ -21,6 +21,10 @@
 | followers are read (null = never). The platform_* keys override them per
 | platform: X charges for API reads, so smaller plans read it less often.
 |
+| reports: scheduled = the weekly / monthly report email (CSV and PDF export
+| are on every plan); powered_by = a small "Made with SocialFlow" link in the
+| PDF footer.
+|
 */
 
 return [
@@ -36,6 +40,10 @@ return [
                 'channel_sync_every_days' => 1,
                 'platform_channel_sync_every_days' => ['x' => 7],
             ],
+            'reports' => [
+                'scheduled' => false,
+                'powered_by' => true,
+            ],
         ],
         'starter' => [
             'max_members' => 5,
@@ -45,6 +53,10 @@ return [
                 'platform_post_checkpoints' => ['x' => ['7d']],
                 'channel_sync_every_days' => 1,
                 'platform_channel_sync_every_days' => ['x' => 7],
+            ],
+            'reports' => [
+                'scheduled' => false,
+                'powered_by' => false,
             ],
         ],
         'pro' => [
@@ -56,6 +68,10 @@ return [
                 'channel_sync_every_days' => 1,
                 'platform_channel_sync_every_days' => ['x' => 3],
             ],
+            'reports' => [
+                'scheduled' => true,
+                'powered_by' => false,
+            ],
         ],
         'agency' => [
             'max_members' => null,
@@ -65,6 +81,10 @@ return [
                 'platform_post_checkpoints' => ['x' => ['24h', '7d']],
                 'channel_sync_every_days' => 1,
                 'platform_channel_sync_every_days' => ['x' => 1],
+            ],
+            'reports' => [
+                'scheduled' => true,
+                'powered_by' => false,
             ],
         ],
     ],

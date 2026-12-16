@@ -31,6 +31,14 @@ jobs:
         with:
           node-version: '22'
 
+      # PDF report tests render real PDFs with Chrome (preinstalled on the
+      # runner) and read them back with poppler (pdftotext / pdffonts).
+      - name: PDF tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q poppler-utils
+          echo "REPORTS_CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+
       # Fast full check on sqlite: `composer setup` migrates a throwaway sqlite
       # file and the tests use in-memory sqlite from phpunit.xml. The
       # `tests-postgres` job below runs the suite on Postgres (production DB).
@@ -87,6 +95,14 @@ jobs:
           tools: composer:v2
           extensions: pdo_pgsql
           coverage: none
+
+      # PDF report tests render real PDFs with Chrome (preinstalled on the
+      # runner) and read them back with poppler (pdftotext / pdffonts).
+      - name: PDF tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q poppler-utils
+          echo "REPORTS_CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
 
       # No Node build needed: TestCase calls withoutVite().
       - name: Install dependencies

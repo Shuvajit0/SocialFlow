@@ -9,6 +9,10 @@ use Symfony\Component\Process\ExecutableFinder;
 /**
  * Local headless Chrome / Chromium, driven over the DevTools protocol on a
  * pipe (`--remote-debugging-pipe`: commands on fd 3, replies on fd 4).
+ * Never a TCP port: a DevTools port would let any local process drive the
+ * browser while it renders. The pipe exists only between this PHP process
+ * and its own Chrome child, and Chrome is closed (then killed) after each
+ * render.
  * (`--print-to-pdf` can't be used: it produces nothing once scripts are
  * disabled, because Chrome prints through an internal script.)
  *
@@ -29,6 +33,19 @@ class ChromePdfRenderer implements PdfRenderer
 {
     /** Requests failed by the Fetch interceptor during the last render. */
     public array $blocked = [];
+
+    /** @var array<int, string> argv of the last Chrome started (tests, debugging). */
+    public array $lastCommand = [];
+
+    public ?int $lastPid = null;
+
+    /**
+     * Called with (pid, profile dir) while Chrome is still running, right
+     * before it is closed (tests inspect the live process).
+     *
+     * @var (callable(int, string): void)|null
+     */
+    public $beforeClose = null;
 
     protected int $nextId = 0;
 
@@ -107,6 +124,7 @@ class ChromePdfRenderer implements PdfRenderer
         $this->buffer = '';
 
         $command = [$binary, ...self::lockdownFlags(), '--remote-debugging-pipe', '--user-data-dir='.$dir.'/profile', 'about:blank'];
+        $this->lastCommand = $command;
         $process = proc_open($command, [
             0 => ['file', '/dev/null', 'r'],
             1 => ['file', $dir.'/stdout.log', 'w'],
@@ -121,6 +139,7 @@ class ChromePdfRenderer implements PdfRenderer
             throw new PdfRenderException('Could not start Chrome.');
         }
 
+        $this->lastPid = proc_get_status($process)['pid'];
         $deadline = microtime(true) + $this->timeout;
 
         try {
@@ -147,6 +166,10 @@ class ChromePdfRenderer implements PdfRenderer
 
             if ($bytes === false || ! str_starts_with($bytes, '%PDF')) {
                 throw new PdfRenderException('Chrome returned no PDF.');
+            }
+
+            if ($this->beforeClose !== null) {
+                ($this->beforeClose)($this->lastPid, $dir.'/profile');
             }
 
             $this->send('Browser.close', []);

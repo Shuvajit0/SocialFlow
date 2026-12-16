@@ -13,12 +13,15 @@ beforeEach(function () {
     Event::fake([PostTargetNeedsAttention::class]);
 });
 
+// job_uuid is a uuid column, so Postgres rejects non-UUID strings.
+const CRASHED_WORKER_UUID = '7f1c2a90-3b4d-4e5f-8a6b-9c0d1e2f3a4b';
+
 function lockTarget(PostTarget $target, int $minutesAgo, bool $apiStarted): void
 {
     PostTarget::acrossWorkspaces()->whereKey($target->id)->update([
         'status' => PostTargetStatus::Publishing,
         'locked_at' => now()->subMinutes($minutesAgo),
-        'job_uuid' => 'crashed-worker',
+        'job_uuid' => CRASHED_WORKER_UUID,
         'publish_started_at' => $apiStarted ? now()->subMinutes($minutesAgo) : null,
     ]);
 }
@@ -60,7 +63,7 @@ it('leaves fresh locks alone', function () {
     $this->artisan('posts:release-stale-locks')->assertSuccessful();
 
     expect(freshTarget($target)->status)->toBe(PostTargetStatus::Publishing)
-        ->and(freshTarget($target)->job_uuid)->toBe('crashed-worker');
+        ->and(freshTarget($target)->job_uuid)->toBe(CRASHED_WORKER_UUID);
     Queue::assertNothingPushed();
 });
 

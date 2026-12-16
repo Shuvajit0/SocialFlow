@@ -24,7 +24,7 @@ return [
 
         // k of the shrinkage score that ranks best times: a cell's rate is
         // pulled toward the overall rate as if it had k extra average posts.
-        'prior_posts' => (int) env('ANALYTICS_PRIOR_POSTS', 5),
+        'prior_posts' => (int) env('ANALYTICS_PRIOR_POSTS', 15),
 
         // How many best times to list (and to suggest as queue slots).
         'best_times' => 3,

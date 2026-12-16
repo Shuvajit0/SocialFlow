@@ -1,5 +1,7 @@
 version: 2
 updates:
+  # Version updates for the pinned workflow actions (grouped into one PR).
+  # Security updates for actions also use this entry.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -10,3 +12,19 @@ updates:
       github-actions:
         patterns:
           - "*"
+
+  # composer and npm: security updates only. `open-pull-requests-limit: 0`
+  # turns version-update PRs off; security-update PRs still use these entries
+  # once "Dependabot security updates" is on (Settings > Code security).
+  # GitHub caps those at 10 open PRs; that limit can't be set here.
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0

@@ -56,6 +56,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('channels/callback/{provider}', [ChannelController::class, 'callback'])->name('channels.callback');
             Route::get('channels/{channel}/settings', [ChannelSettingsController::class, 'show'])->name('channels.settings');
             Route::post('channels/{channel}/time-slots', [ChannelSettingsController::class, 'storeSlot'])->name('channels.time-slots.store');
+            Route::post('channels/{channel}/time-slots/suggested', [ChannelSettingsController::class, 'storeSuggestedSlots'])->name('channels.time-slots.suggested');
             Route::delete('channels/{channel}/time-slots/{timeSlot}', [ChannelSettingsController::class, 'destroySlot'])
                 ->scopeBindings()
                 ->name('channels.time-slots.destroy');

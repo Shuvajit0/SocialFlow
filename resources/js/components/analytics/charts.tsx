@@ -27,7 +27,11 @@ import {
     formatNumber,
     formatRate,
 } from '@/lib/analytics-format';
-import type { PlatformRow, SeriesPoint } from '@/types/analytics';
+import type {
+    ContentTypeRow,
+    PlatformRow,
+    SeriesPoint,
+} from '@/types/analytics';
 
 const SERIES = 'var(--viz-series-1)';
 const GRID = 'var(--viz-grid)';
@@ -297,6 +301,83 @@ export function PlatformBars({ platforms }: { platforms: PlatformRow[] }) {
                 />
                 <Bar
                     dataKey="reach"
+                    fill={SERIES}
+                    barSize={16}
+                    radius={[0, 4, 4, 0]}
+                    isAnimationActive={false}
+                />
+            </BarChart>
+        </ChartFrame>
+    );
+}
+
+/**
+ * Engagement rate by content type (one series, slot-1 blue). A type
+ * without posts has no bar (not a zero-length one).
+ */
+export function ContentTypeBars({ rows }: { rows: ContentTypeRow[] }) {
+    return (
+        <ChartFrame
+            title="Engagement rate by content type"
+            height={rows.length * 40 + 24}
+            testId="chart-content-types"
+        >
+            <BarChart
+                data={rows}
+                layout="vertical"
+                margin={{ top: 0, right: 12, bottom: 0, left: 0 }}
+                barCategoryGap={8}
+            >
+                <CartesianGrid horizontal={false} stroke={GRID} />
+                <XAxis
+                    type="number"
+                    tickFormatter={(v: number) => formatRate(v, 1)}
+                    tick={AXIS_TICK}
+                    tickLine={false}
+                    axisLine={false}
+                />
+                <YAxis
+                    type="category"
+                    dataKey="label"
+                    tick={AXIS_TICK}
+                    tickLine={false}
+                    axisLine={false}
+                    width={112}
+                />
+                <Tooltip
+                    cursor={{ fill: 'var(--viz-hover)' }}
+                    content={({ active, payload }: PayloadTooltipProps) => {
+                        const row = payload?.[0]?.payload as
+                            | ContentTypeRow
+                            | undefined;
+
+                        if (!active || !row) {
+                            return null;
+                        }
+
+                        return (
+                            <TooltipCard
+                                title={row.label}
+                                rows={[
+                                    {
+                                        label: 'Engagement rate',
+                                        value: formatRate(row.engagement_rate),
+                                    },
+                                    {
+                                        label: 'Reach',
+                                        value: formatNumber(row.reach),
+                                    },
+                                    {
+                                        label: 'Posts',
+                                        value: formatNumber(row.posts),
+                                    },
+                                ]}
+                            />
+                        );
+                    }}
+                />
+                <Bar
+                    dataKey="engagement_rate"
                     fill={SERIES}
                     barSize={16}
                     radius={[0, 4, 4, 0]}

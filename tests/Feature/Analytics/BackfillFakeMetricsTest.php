@@ -1,9 +1,11 @@
 <?php
 
 use App\Console\Commands\BackfillFakeMetrics;
+use App\Enums\MediaType;
 use App\Enums\PostStatus;
 use App\Enums\SocialProvider;
 use App\Models\ChannelMetric;
+use App\Models\Media;
 use App\Models\Post;
 use App\Models\PostMetric;
 use App\Models\PostTarget;
@@ -11,11 +13,14 @@ use App\Models\User;
 use App\Services\Analytics\AnalyticsDashboard;
 use App\Services\Analytics\DateRange;
 use App\Services\Analytics\MetricMath;
+use App\Services\Analytics\PostInsights;
 use App\Support\CurrentWorkspace;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    Storage::fake(config('media.disk'));
     $this->travelTo(CarbonImmutable::parse('2027-03-10 06:00:00', 'UTC'));
     $this->owner = User::factory()->withWorkspace()->create(['timezone' => 'Asia/Dhaka']);
     $this->workspace = $this->owner->currentWorkspace;
@@ -56,8 +61,10 @@ it('creates daily channel metrics and published posts with their due snapshots',
 
     $c = counts();
     expect($c['channel_metrics'])->toBe(3 * 91)
-        // A post every 2 days per channel.
-        ->and($c['posts'])->toBeGreaterThanOrEqual(3 * 44)
+        // Three posts a day per channel (today's later ones are not out
+        // yet), and an occasional fourth.
+        ->and($c['posts'])->toBeGreaterThanOrEqual(3 * 90 * 3)
+        ->and($c['posts'])->toBeLessThanOrEqual(3 * 91 * 4)
         ->and($c['targets'])->toBe($c['posts'])
         ->and(Post::acrossWorkspaces()->where('status', '!=', PostStatus::Published)->count())->toBe(0)
         ->and(PostTarget::acrossWorkspaces()->whereNull('external_post_id')->count())->toBe(0);
@@ -82,6 +89,11 @@ it('is a no-op the second time, and --fresh replaces the earlier data', function
 
     $this->artisan('metrics:backfill-fake', ['--days' => 30, '--fresh' => true])->assertSuccessful();
     expect(counts())->toBe($first);
+
+    // The placeholder media is replaced too, files included.
+    $media = Media::acrossWorkspaces()->withTrashed()->get();
+    expect($media)->toHaveCount(6)
+        ->and(Storage::disk(config('media.disk'))->allFiles())->toHaveCount(12);
 });
 
 it('only touches the workspace it is given', function () {
@@ -151,4 +163,44 @@ it('marks the posts it made', function () {
     $this->artisan('metrics:backfill-fake', ['--days' => 5])->assertSuccessful();
 
     expect(PostTarget::acrossWorkspaces()->get()->every(fn (PostTarget $t) => ($t->settings[BackfillFakeMetrics::MARKER] ?? false) === true))->toBeTrue();
+});
+
+it('attaches placeholder media so every content type occurs', function () {
+    $this->artisan('metrics:backfill-fake', ['--days' => 30])->assertSuccessful();
+
+    $media = Media::acrossWorkspaces()->get();
+    expect($media)->toHaveCount(6)
+        ->and($media->where('type', MediaType::Video)->count())->toBe(2)
+        ->and($media->every(fn (Media $m) => $m->expires_at === null && $m->workspace_id === $this->workspace->id))->toBeTrue()
+        ->and($media->every(fn (Media $m) => Storage::disk($m->disk)->exists($m->path)))->toBeTrue();
+
+    $types = collect(app(CurrentWorkspace::class)->runAs($this->workspace, fn () => app(PostInsights::class)->build('Asia/Dhaka'))['content_types']);
+    expect($types->every(fn (array $t) => $t['posts'] > 0))->toBeTrue();
+});
+
+it('gives the insights a real pattern: evenings and video do best', function () {
+    $this->artisan('metrics:backfill-fake', ['--days' => 120])->assertSuccessful();
+
+    $i = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => app(PostInsights::class)->build('Asia/Dhaka'));
+    $rate = function (callable $filter) use ($i): float {
+        $cells = collect($i['heatmap'])->filter($filter);
+
+        return $cells->sum('engagements') / $cells->sum('reach');
+    };
+
+    $evening = $rate(fn (array $c) => $c['hour'] >= 19 && $c['hour'] <= 21);
+    $morning = $rate(fn (array $c) => $c['hour'] === 6);
+    $afternoon = $rate(fn (array $c) => $c['hour'] === 16);
+    $types = collect($i['content_types'])->keyBy('type');
+
+    expect($evening)->toBeGreaterThan($afternoon * 1.4)
+        ->and($afternoon)->toBeGreaterThan($morning * 1.3)
+        ->and($types['video']['engagement_rate'])->toBeGreaterThan($types['text']['engagement_rate'] * 1.2)
+        ->and($types['video']['reach'] / $types['video']['posts'])->toBeGreaterThan($types['text']['reach'] / $types['text']['posts'] * 1.3);
+
+    // Enough posts per hour for coloured cells, best times and some "not enough data".
+    expect(collect($i['heatmap'])->where('enough', true)->count())->toBeGreaterThan(20)
+        ->and(collect($i['heatmap'])->where('posts', '>', 0)->where('enough', false)->count())->toBeGreaterThan(0)
+        ->and($i['best_times'])->toHaveCount(3)
+        ->and(collect($i['best_times'])->every(fn (array $b) => $b['hour'] >= 19 && $b['hour'] <= 21))->toBeTrue();
 });

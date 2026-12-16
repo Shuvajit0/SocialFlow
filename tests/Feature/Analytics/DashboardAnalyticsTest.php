@@ -231,7 +231,7 @@ it('filters by channel', function () {
 
     $props = dashboardProps($this->owner, ['range' => 30, 'channel' => $this->linkedin->id]);
 
-    expect($props['filters'])->toBe(['range' => 30, 'channel' => $this->linkedin->id])
+    expect($props['filters'])->toBe(['range' => 30, 'channel' => $this->linkedin->id, 'platform' => null])
         ->and($props['analytics']['kpis']['reach']['value'])->toBe(300)
         ->and(collect($props['channels'])->pluck('name')->all())->toBe(['Dhaka Bakes', 'Dhaka Bakes Ltd']);
 });
@@ -297,4 +297,45 @@ it('hides draft posts from the owner\'s analytics too', function () {
     postWithMetrics($this->facebook, '2027-03-09 05:00', ['reach' => 500], PostStatus::Draft);
 
     expect(dashboardProps($this->owner, ['range' => 7])['analytics']['posts'])->toBe(0);
+});
+
+it('adds insights for the last 90 days with 7d snapshots, independent of the range', function () {
+    $target = publishedTarget($this->facebook, '2027-01-12 13:00');
+    snapshotOf($target, ['reach' => 1000, 'likes' => 50], MetricCheckpoint::OneWeek->dueAt($target->published_at), MetricCheckpoint::OneWeek);
+
+    foreach ([7, 30] as $range) {
+        $props = dashboardProps($this->owner, ['range' => $range]);
+
+        expect($props['insights'])->toMatchArray(['days' => 90, 'timezone' => 'Asia/Dhaka', 'checkpoint' => '7d', 'posts' => 1, 'min_posts' => 3])
+            ->and($props['insights']['heatmap'])->toHaveCount(168)
+            ->and($props['insights']['content_types'])->toHaveCount(4);
+    }
+
+    $props = dashboardProps($this->owner);
+    expect($props['platforms'])->toBe([
+        ['value' => 'facebook', 'label' => 'Facebook'],
+        ['value' => 'linkedin', 'label' => 'LinkedIn'],
+    ])->and($props['filters']['platform'])->toBeNull();
+});
+
+it('filters insights by platform and channel', function () {
+    foreach ([$this->facebook, $this->linkedin] as $channel) {
+        $target = publishedTarget($channel, '2027-01-12 13:00');
+        snapshotOf($target, ['reach' => 1000, 'likes' => 50], MetricCheckpoint::OneWeek->dueAt($target->published_at), MetricCheckpoint::OneWeek);
+    }
+
+    expect(dashboardProps($this->owner)['insights']['posts'])->toBe(2)
+        ->and(dashboardProps($this->owner, ['platform' => 'linkedin'])['insights']['posts'])->toBe(1)
+        ->and(dashboardProps($this->owner, ['platform' => 'linkedin'])['filters']['platform'])->toBe('linkedin')
+        ->and(dashboardProps($this->owner, ['channel' => $this->facebook->id])['insights']['posts'])->toBe(1)
+        // The KPI section ignores the platform filter.
+        ->and(dashboardProps($this->owner, ['platform' => 'linkedin', 'range' => 90])['analytics']['posts'])->toBe(2);
+});
+
+it('shows insights to a client, and rejects an unknown platform', function () {
+    $client = memberOf($this->workspace, WorkspaceRole::Client);
+
+    expect(dashboardProps($client))->toHaveKey('insights');
+
+    $this->actingAs($this->owner)->get(route('dashboard', ['platform' => 'myspace']))->assertSessionHasErrors('platform');
 });

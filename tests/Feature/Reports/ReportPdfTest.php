@@ -249,3 +249,59 @@ it('sends Gotenberg the HTML with network idle skipped', function () {
 it('uses the fake renderer in tests', function () {
     expect(app(PdfRenderer::class))->toBeInstanceOf(FakePdfRenderer::class);
 });
+
+/**
+ * Listening TCP sockets ("ip:port"), from /proc/net/tcp and tcp6 (state 0A).
+ *
+ * @return array<int, string>
+ */
+function listeningSockets(): array
+{
+    $sockets = [];
+
+    foreach (array_filter(['/proc/net/tcp', '/proc/net/tcp6'], 'is_readable') as $file) {
+        foreach (array_slice(file($file, FILE_IGNORE_NEW_LINES) ?: [], 1) as $line) {
+            $cols = preg_split('/\s+/', trim($line));
+
+            if (($cols[3] ?? null) === '0A') {
+                $sockets[] = $cols[1];
+            }
+        }
+    }
+
+    return array_values(array_unique($sockets));
+}
+
+it('talks to Chrome over a pipe, never a DevTools port, and closes it after the render', function () {
+    if (! is_readable('/proc/net/tcp')) {
+        test()->markTestSkipped('Needs Linux /proc.');
+    }
+
+    $renderer = realChromeRenderer();
+    reportPost($this->channel, '2027-03-09 04:00', 'Pipe only');
+
+    $before = listeningSockets();
+    $during = null;
+    $activePortFile = null;
+    $renderer->beforeClose = function (int $pid, string $profile) use (&$during, &$activePortFile): void {
+        expect(file_exists("/proc/{$pid}"))->toBeTrue();
+        $during = listeningSockets();
+        $activePortFile = file_exists($profile.'/DevToolsActivePort');
+    };
+
+    $pdf = renderReport($this->workspace);
+
+    expect($pdf)->toStartWith('%PDF')
+        ->and($renderer->lastCommand)->toContain('--remote-debugging-pipe')
+        ->and(implode(' ', $renderer->lastCommand))->not->toContain('--remote-debugging-port')
+        ->not->toContain('--remote-debugging-address')
+        // While Chrome was running: no new listening port, no DevTools port file.
+        ->and($during)->not->toBeNull()
+        ->and(array_diff($during, $before))->toBe([])
+        ->and($activePortFile)->toBeFalse();
+
+    // After the render, Chrome is gone and nothing new is listening.
+    usleep(200_000);
+    expect(file_exists("/proc/{$renderer->lastPid}"))->toBeFalse()
+        ->and(array_diff(listeningSockets(), $before))->toBe([]);
+});

@@ -79,6 +79,17 @@ class Recipients
     }
 
     /**
+     * Who reviews agent drafts: owners, admins and approvers (the Agent is
+     * the submitter, so nobody is left out).
+     *
+     * @return Collection<int, User>
+     */
+    public function forAgentDrafts(int $workspaceId): Collection
+    {
+        return $this->withRoles($workspaceId, [WorkspaceRole::Owner, WorkspaceRole::Admin, WorkspaceRole::Approver]);
+    }
+
+    /**
      * Post author plus owners and admins.
      *
      * @return Collection<int, User>

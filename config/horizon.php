@@ -199,7 +199,7 @@ return [
     */
 
     'defaults' => [
-        // General work: notifications, metrics sync, media processing, agent runs.
+        // General work: notifications, metrics sync, media processing.
         'supervisor-default' => [
             'connection' => 'redis',
             'queue' => ['default', 'media'],
@@ -251,6 +251,23 @@ return [
             'nice' => 0,
         ],
 
+        // Agent mode runs (App\Jobs\RunAgent): long model loops, one try.
+        // The runner only starts a queued run, so a redelivery (retry_after)
+        // never runs it twice.
+        'supervisor-agent' => [
+            'connection' => 'redis',
+            'queue' => ['agent'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'size',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => ((int) env('AGENT_MAX_RUN_MINUTES', 15)) * 60 + 30,
+            'nice' => 0,
+        ],
+
         // PDF reports (headless Chrome / Gotenberg) and the scheduled report
         // email: slow, memory-heavy jobs kept away from the general queue.
         'supervisor-reports' => [
@@ -288,6 +305,9 @@ return [
             'supervisor-reports' => [
                 'maxProcesses' => 2,
             ],
+            'supervisor-agent' => [
+                'maxProcesses' => 3,
+            ],
         ],
 
         'local' => [
@@ -301,6 +321,9 @@ return [
                 'maxProcesses' => 1,
             ],
             'supervisor-reports' => [
+                'maxProcesses' => 1,
+            ],
+            'supervisor-agent' => [
                 'maxProcesses' => 1,
             ],
         ],

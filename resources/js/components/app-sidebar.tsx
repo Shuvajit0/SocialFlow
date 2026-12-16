@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     BookOpen,
+    Bot,
     CalendarDays,
     CheckCircle2,
     Settings2,
@@ -30,6 +31,7 @@ import { index as channelsIndex } from '@/routes/channels';
 import { index as mediaIndex } from '@/routes/media';
 import { index as postsIndex } from '@/routes/posts';
 import { index as membersIndex } from '@/routes/members';
+import { index as agentIndex } from '@/routes/agent';
 import { index as approvalsIndex } from '@/routes/approvals';
 import { edit as workspaceSettings } from '@/routes/workspace-settings';
 import type { NavItem } from '@/types';
@@ -49,6 +51,12 @@ function useMainNavItems(): NavItem[] {
             testId: 'nav-approvals',
         },
         { title: 'Calendar', href: calendar(), icon: CalendarDays },
+        can?.useAgent && {
+            title: 'Agent',
+            href: agentIndex(),
+            icon: Bot,
+            testId: 'nav-agent',
+        },
         // Clients only see posts: no channels, media or team.
         can?.viewWorkspaceTools && {
             title: 'Channels',

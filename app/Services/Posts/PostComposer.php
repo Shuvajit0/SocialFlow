@@ -5,12 +5,10 @@ namespace App\Services\Posts;
 use App\Enums\ApprovalAction;
 use App\Enums\PostSource;
 use App\Enums\PostStatus;
-use App\Enums\PostTargetStatus;
 use App\Events\PostSubmittedForApproval;
 use App\Models\Approval;
 use App\Models\Channel;
 use App\Models\Post;
-use App\Models\PostTarget;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Media\PostMediaAttacher;
@@ -251,15 +249,6 @@ class PostComposer
      */
     protected function rebuildTargets(Post $post, Collection $channels, array $overrides): void
     {
-        $post->targets()->delete();
-
-        foreach ($channels as $channel) {
-            PostTarget::create([
-                'post_id' => $post->id,
-                'channel_id' => $channel->id,
-                'override_content' => $overrides[$channel->id] ?? null,
-                'status' => PostTargetStatus::Pending,
-            ]);
-        }
+        PostTargets::rebuild($post, $channels, $overrides);
     }
 }

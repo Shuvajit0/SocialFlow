@@ -26,3 +26,9 @@ Schedule::command('reports:prune')->dailyAt('03:40')->withoutOverlapping()->onOn
 // created on first use) and refunds for reservations of crashed requests.
 Schedule::command('ai:credits:rollover')->monthlyOn(1, '00:05')->withoutOverlapping()->onOneServer();
 Schedule::command('ai:release-stale-reservations')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+
+// Agent mode (docs/PLAN.md, "Agent mode"): crashed runs, step retention and
+// the weekly brand examples (after Monday's metrics).
+Schedule::command('agent:release-stale-runs')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('agent:prune')->dailyAt('04:50')->withoutOverlapping()->onOneServer();
+Schedule::command('brand-examples:refresh')->weeklyOn(1, '04:20')->withoutOverlapping()->onOneServer();

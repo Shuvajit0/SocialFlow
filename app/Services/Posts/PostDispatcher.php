@@ -2,10 +2,12 @@
 
 namespace App\Services\Posts;
 
+use App\Enums\PostSource;
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Jobs\PublishToChannel;
 use App\Models\Post;
+use App\Services\Agent\AgentKillSwitch;
 use App\Support\CurrentWorkspace;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PostDispatcher
 {
-    public function __construct(protected CurrentWorkspace $current) {}
+    public function __construct(protected CurrentWorkspace $current, protected AgentKillSwitch $agentKillSwitch) {}
 
     /**
      * @return int number of jobs queued (0 if the post was not due / already taken)
@@ -31,6 +33,12 @@ class PostDispatcher
 
             // Re-check under the lock: another run may have taken it.
             if ($post === null || $post->status !== PostStatus::Scheduled || $post->scheduled_at === null || $post->scheduled_at->isFuture()) {
+                return 0;
+            }
+
+            // Backstop for the agent kill switch: pausing sends agent posts back
+            // to approval, but never let one out while the agent is off.
+            if ($post->source === PostSource::Agent && $this->agentKillSwitch->isDisabled($post->workspace_id)) {
                 return 0;
             }
 

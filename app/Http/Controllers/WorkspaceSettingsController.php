@@ -4,10 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\WorkspaceRole;
 use App\Http\Presenters\AiPresenter;
+use App\Models\BrandExample;
 use App\Models\BrandProfile;
 use App\Models\Channel;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\Agent\AgentKillSwitch;
+use App\Services\Agent\AgentLimits;
+use App\Services\Agent\BrandExamples;
 use App\Services\Plans\PlanLimits;
 use App\Services\Reports\ReportPeriods;
 use App\Support\AiSettings;
@@ -33,7 +37,7 @@ use Inertia\Response;
  */
 class WorkspaceSettingsController extends Controller
 {
-    public function edit(PlanLimits $limits, AiPresenter $ai): Response
+    public function edit(PlanLimits $limits, AiPresenter $ai, AgentKillSwitch $killSwitch): Response
     {
         $workspace = $this->workspace();
         Gate::authorize('manageSettings', $workspace);
@@ -47,6 +51,27 @@ class WorkspaceSettingsController extends Controller
             'brand' => (BrandProfile::query()->first() ?? new BrandProfile)->toFormArray(),
             'ai' => AiSettings::fromWorkspace($workspace)->toArray(),
             'plan' => $ai->settings($workspace),
+            'agent' => [
+                'enabled' => $limits->agentEnabled($workspace),
+                'paused' => $workspace->agent_paused,
+                'globally_disabled' => $killSwitch->globallyDisabled(),
+                'daily_cap' => $workspace->agent_daily_cap,
+                'max_daily_cap' => AgentLimits::MAX_POSTS_PER_DAY,
+            ],
+            'brandExamples' => BrandExample::query()
+                ->orderBy('channel_id')
+                ->orderByDesc('engagement_rate')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (BrandExample $e) => [
+                    'id' => $e->id,
+                    'channel_id' => $e->channel_id,
+                    'text' => $e->content_snapshot,
+                    'engagement_rate' => $e->engagement_rate,
+                    'source' => $e->source,
+                    'excluded' => $e->excluded,
+                ])->values(),
+            'brandExampleLimits' => ['per_channel' => BrandExamples::PER_CHANNEL, 'manual' => BrandExamples::MAX_MANUAL],
             'reports' => [
                 'schedule' => [
                     ...$schedule->toArray(),

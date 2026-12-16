@@ -3,6 +3,7 @@
 namespace App\Http\Presenters;
 
 use App\Enums\MediaType;
+use App\Enums\PostSource;
 use App\Enums\PostStatus;
 use App\Enums\WorkspaceRole;
 use App\Models\Approval;
@@ -48,6 +49,8 @@ class PostPresenter
             'is_past' => $post->scheduled_at !== null && ! $post->scheduled_at->isFuture(),
             'timezone' => $post->timezone,
             'author' => $post->author?->name,
+            'by_agent' => $post->source === PostSource::Agent,
+            'agent_run_id' => $post->agent_run_id,
             'targets' => $post->targets->map(fn (PostTarget $t) => [
                 'channel' => $this->channel($t->channel),
                 'text' => $t->override_content ?? $post->content,

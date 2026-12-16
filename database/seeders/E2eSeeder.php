@@ -186,5 +186,8 @@ class E2eSeeder extends Seeder
         if ($exit !== 0) {
             throw new RuntimeException('metrics:backfill-fake failed: '.Artisan::output());
         }
+
+        // Brand examples from the backfilled engagement, for agent.spec.ts.
+        Artisan::call('brand-examples:refresh');
     }
 }

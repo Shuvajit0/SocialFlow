@@ -3,12 +3,14 @@
 namespace App\Services\Posts;
 
 use App\Enums\ApprovalAction;
+use App\Enums\PostSource;
 use App\Enums\PostStatus;
 use App\Events\PostApproved;
 use App\Events\PostRejected;
 use App\Models\Approval;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Agent\AgentKillSwitch;
 use App\Services\Posts\Exceptions\StalePostVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  */
 class PostApprovals
 {
-    public function __construct(protected PostDispatcher $dispatcher) {}
+    public function __construct(protected PostDispatcher $dispatcher, protected AgentKillSwitch $agentKillSwitch) {}
 
     /**
      * pending_approval -> scheduled. With $publishNow the post is due right
@@ -43,6 +45,13 @@ class PostApprovals
     ): Post {
         [$post, $approval] = DB::transaction(function () use ($post, $approver, $version, $publishNow, $scheduledAtLocal, $timezone): array {
             $post = $this->lockPending($post, $version);
+
+            // Kill switch: while the agent is paused, its drafts stay on hold.
+            if ($post->source === PostSource::Agent && ($reason = $this->agentKillSwitch->reason($post->workspace_id)) !== null) {
+                throw ValidationException::withMessages([
+                    'post' => $this->agentKillSwitch->message($reason).' Its drafts can be approved once it is resumed.',
+                ]);
+            }
 
             if ($publishNow) {
                 $post->scheduled_at = CarbonImmutable::now();

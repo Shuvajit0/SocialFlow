@@ -111,6 +111,9 @@ export type ReviewPost = {
     is_past: boolean;
     timezone: string;
     author: string | null;
+    /** Drafted by the AI agent (source = agent). */
+    by_agent: boolean;
+    agent_run_id: number | null;
     targets: {
         channel: ComposerChannel;
         text: string;

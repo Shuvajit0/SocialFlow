@@ -193,6 +193,19 @@ AI duita stor-e: composer-e helper (caption, hashtag, rewrite, Bangla/English tr
 - Notun workspace-e post na thakle user 3 to 5 ta udahoron paste korte pare.
 - Agent `get_brand_profile` tool-e voice + oi channel-er examples pay; prompt-e bola thake style follow korte, copy na korte.
 
+### Agent mode, Assistant (built)
+
+- **Flow:** "Agent" page-e (owner / admin / editor; approver ar client 403) goal + alada "How many posts?" number (1 theke daily cap, default 3). Server shudhu ei number-i mane, goal parse kore na (UI English "N posts" pele default suggest kore). `POST /agent/runs` shudhu run banay ar `RunAgent` job-e pathay (queue `agent`, Horizon `supervisor-agent`); model kokhono HTTP-e call hoy na. Run page status endpoint poll kore (`agent.poll_seconds`), step log ar draft-er link dekhay.
+- **Driver:** `AGENT_DRIVER=fake` (default `AI_DRIVER` follow kore; deterministic, network nei, exactly requested_posts ta draft) ba `sdk` (`laravel/ai` tool calling, `App\Ai\Agents\ContentAgent`). Prottek tool call `ToolBox` diye jay: kill switch, step limit (`agent.max_steps`, 30), token budget ar reserve kora credit check, tarpor `agent_steps`-e log.
+- **Tools** (`app/Ai/Tools`, workspace-scoped): `get_brand_profile` (brand examples shoho), `get_analytics`, `get_best_times`, `list_scheduled_posts`, `generate_caption`, `create_draft_post`, `request_approval`. Publish / schedule tool nei. `create_draft_post` shob shomoy `pending_approval` (approval setting off thakleo), `PostWorkflow` diye jay na. Approval history-te submitter = Agent (`user_id` null), tai je run shuru koreche she-o approve korte pare.
+- **Plan:** `config/plans.php` `agent.enabled` / `agent.token_budget`: free off (page-e upgrade message, POST 403), starter 20k, pro 40k, agency 80k token per run. Run shuru-te plan budget-er credit (ba mash-e baki joto, kom-e 4k token) reserve; shesh-e ashol token charge, baki ferot; kichu use na hole puro refund. Mid-run credit shesh hole run thame (`insufficient_credits`).
+- **Limit:** `AgentLimits::MAX_POSTS_PER_DAY = 10` (code constant; `agent_daily_cap` shudhu komay). Channel-e din-e `agent.per_channel_daily_cap` (3) ba platform-er 24h limit, je chhoto. Count workspace row-e no-op write lock niye transaction-e, tai alada worker / run ekshathe call korleo 11 ta hoy na (Pest-e alada process diye test).
+- **Anomaly** (5 min-e 5 post niyom bad): run requested + 2-er beshi draft banate gele, ek-i / prai ek-i text (normalized similarity ≥ 0.9) 2 bar-er beshi, ba ek channel-e ek-i suggested time-e 2 ta draft hole run `paused` ar owner / admin-ke `AgentAlert` notification.
+- **Kill switch:** workspace settings-e "Pause the agent" (`agent_paused`) ar env `AGENT_GLOBAL_DISABLE`. Pause korle cholto run `cancelled`, approved / scheduled agent post abar `pending_approval`; pause thaka obosthay agent post approve hoy na (422) ar dispatcher-o skip kore.
+- **Prompt injection:** goal escape kore `<goal>`-e, tool result JSON `<tool_result>`-e (`<` `>` escaped), instruction-e bola ei shob data, instruction na.
+- **Brand examples:** `brand_examples` table; `brand-examples:refresh` proti Shombar 04:20 (engagement rate, 90 din, channel-e 10 ta); pinned / pasted (channel-e 5 ta) refresh-e thake, bad deya gulo ar ashe na. Workspace settings-e pin / bad / paste / refresh.
+- **Privacy:** `agent_runs.goal`, `plan` ar `agent_steps` input / output workspace-er user-dekhte-paowa data (agent page-e). System log ar credit ledger-e egulo kokhono jay na (log-e shudhu id ar exception class). `agent:prune` protidin 90 diner purono step-er input / output muche dey; run summary thake. Crash kora run `agent:release-stale-runs` fail kore credit ferot dey.
+
 ## Team, roles and approval workflow
 
 Workspace-e 5 ta role; approval on thakle editor ba Agent-er likha post approver-er OK chara schedule hobe na.

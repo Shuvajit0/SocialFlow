@@ -52,12 +52,7 @@ class ComposerAssistant
         );
 
         try {
-            $result = $this->writers->writer()->write($prompt);
-            $output = $this->clean($prompt, $result);
-
-            if ($output['suggestions'] === [] && $output['variants'] === []) {
-                throw new \UnexpectedValueException('Empty AI answer.');
-            }
+            [$output, $result] = $this->generatePrompt($prompt);
         } catch (Throwable $e) {
             $this->credits->refund($entry, class_basename($e));
 
@@ -74,6 +69,33 @@ class ComposerAssistant
         $this->credits->charge($entry, $result->inputTokens, $result->outputTokens, $result->provider, $result->model);
 
         return $output;
+    }
+
+    /**
+     * The model call and clean-up without credits: the agent's
+     * generate_caption tool uses it (the run's reservation covers it).
+     * Throws on provider failure or an empty answer.
+     *
+     * @return array{0: array{suggestions: array<int, string>, variants: array<int, array{channel_id: int, text: string}>}, 1: AiResult}
+     */
+    public function generate(AiRequest $request): array
+    {
+        return $this->generatePrompt($this->prompts->build($request));
+    }
+
+    /**
+     * @return array{0: array{suggestions: array<int, string>, variants: array<int, array{channel_id: int, text: string}>}, 1: AiResult}
+     */
+    protected function generatePrompt(AiPrompt $prompt): array
+    {
+        $result = $this->writers->writer()->write($prompt);
+        $output = $this->clean($prompt, $result);
+
+        if ($output['suggestions'] === [] && $output['variants'] === []) {
+            throw new \UnexpectedValueException('Empty AI answer.');
+        }
+
+        return [$output, $result];
     }
 
     /**

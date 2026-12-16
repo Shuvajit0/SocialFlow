@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { CalendarClock, User } from 'lucide-react';
+import { Bot, CalendarClock, User } from 'lucide-react';
 import { toast } from 'sonner';
 import PostController from '@/actions/App/Http/Controllers/PostController';
 import Heading from '@/components/heading';
@@ -42,6 +42,15 @@ export default function Approvals({ posts }: { posts: ReviewPost[] }) {
                                         <User className="size-4" />
                                         {post.author ?? 'Unknown author'}
                                     </span>
+                                    {post.by_agent && (
+                                        <span
+                                            className="flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-200"
+                                            data-testid="agent-badge"
+                                        >
+                                            <Bot className="size-3" />
+                                            AI agent
+                                        </span>
+                                    )}
                                     <span className="flex items-center gap-1">
                                         <CalendarClock className="size-4" />
                                         {post.scheduled_local

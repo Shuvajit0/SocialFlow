@@ -122,3 +122,22 @@ export type ReviewPost = {
     /** Why a reviewer can't decide (for example their own submission). */
     decide_blocked_reason: string | null;
 };
+
+export type AiCredits = {
+    /** Never negative. */
+    remaining: number;
+    limit: number;
+    used: number;
+    resets_at: string;
+    image_remaining: number;
+    image_limit: number;
+};
+
+/** The composer's `ai` prop (App\Http\Presenters\AiPresenter::composer). */
+export type ComposerAi = {
+    enabled: boolean;
+    can_use: boolean;
+    credits: AiCredits;
+    upgrade_url: string;
+    message: string | null;
+};

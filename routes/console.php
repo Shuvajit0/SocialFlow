@@ -21,3 +21,8 @@ Schedule::command('metrics:sync-channels')->dailyAt('02:15')->withoutOverlapping
 // hour timezones (e.g. Asia/Kathmandu +5:45) for the 9 AM send time.
 Schedule::command('reports:dispatch-due')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('reports:prune')->dailyAt('03:40')->withoutOverlapping()->onOneServer();
+
+// AI credits (docs/PLAN.md, "Monthly AI credits"): new month's balances (also
+// created on first use) and refunds for reservations of crashed requests.
+Schedule::command('ai:credits:rollover')->monthlyOn(1, '00:05')->withoutOverlapping()->onOneServer();
+Schedule::command('ai:release-stale-reservations')->everyFiveMinutes()->withoutOverlapping()->onOneServer();

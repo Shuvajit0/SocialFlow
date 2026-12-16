@@ -44,6 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // AI prompts are never stored: keep them out of the flashed old input.
+        $exceptions->dontFlash(['brief', 'text']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AiComposeController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ChannelSettingsController;
@@ -98,6 +99,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::get('workspace/settings', [WorkspaceSettingsController::class, 'edit'])->name('workspace-settings.edit');
             Route::put('workspace/settings', [WorkspaceSettingsController::class, 'update'])->name('workspace-settings.update');
+            Route::put('workspace/settings/brand', [WorkspaceSettingsController::class, 'updateBrand'])->name('workspace-settings.brand.update');
+            Route::put('workspace/settings/ai', [WorkspaceSettingsController::class, 'updateAi'])->name('workspace-settings.ai.update');
             Route::put('workspace/settings/reports', [WorkspaceSettingsController::class, 'updateReports'])->name('workspace-settings.reports.update');
             Route::post('workspace/settings/logo', [WorkspaceSettingsController::class, 'storeLogo'])->name('workspace-settings.logo.store');
             Route::delete('workspace/settings/logo', [WorkspaceSettingsController::class, 'destroyLogo'])->name('workspace-settings.logo.destroy');
@@ -113,6 +116,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('posts/{post}', [PostController::class, 'update'])->name('posts.update');
         Route::patch('posts/{post}/schedule', [PostController::class, 'reschedule'])->name('posts.reschedule');
         Route::post('posts/{post}/comments', [PostCommentController::class, 'store'])->name('posts.comments.store');
+
+        // Composer AI helper: suggestions only (JSON), rate limited per user.
+        Route::post('ai/compose', [AiComposeController::class, 'store'])->middleware('throttle:ai')->name('ai.compose');
 
         Route::get('approvals', [PostApprovalController::class, 'index'])->name('approvals.index');
         Route::post('posts/{post}/approve', [PostApprovalController::class, 'approve'])->name('posts.approve');

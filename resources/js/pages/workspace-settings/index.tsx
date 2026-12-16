@@ -4,6 +4,11 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
 import { Button } from '@/components/ui/button';
+import { AiSettings } from '@/components/workspace-settings/ai-settings';
+import type {
+    BrandProfile,
+    PlanSummary,
+} from '@/components/workspace-settings/ai-settings';
 import { ReportSettings } from '@/components/workspace-settings/report-settings';
 import type { ReportSettingsProps } from '@/components/workspace-settings/report-settings';
 import { edit } from '@/routes/workspace-settings';
@@ -60,10 +65,16 @@ export default function WorkspaceSettings({
     approval,
     channels,
     reports,
+    brand,
+    ai,
+    plan,
 }: {
     approval: ApprovalSettings;
     channels: { id: number; provider: string; name: string }[];
     reports: ReportSettingsProps;
+    brand: BrandProfile;
+    ai: { enabled: boolean };
+    plan: PlanSummary;
 }) {
     const form = useForm<ApprovalSettings>(approval);
     const { data, setData, errors, processing } = form;
@@ -181,6 +192,9 @@ export default function WorkspaceSettings({
                     </Button>
                 </div>
             </form>
+            <div className="max-w-2xl p-4 pt-0">
+                <AiSettings brand={brand} ai={ai} plan={plan} />
+            </div>
             <div className="max-w-2xl p-4 pt-0">
                 <ReportSettings reports={reports} />
             </div>

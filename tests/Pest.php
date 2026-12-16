@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AgentRunStatus;
 use App\Enums\ApprovalAction;
 use App\Enums\MetricCheckpoint;
 use App\Enums\PostStatus;
@@ -8,6 +9,7 @@ use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
 use App\Jobs\ProcessMedia;
 use App\Jobs\PublishToChannel;
+use App\Models\AgentRun;
 use App\Models\AiCreditBalance;
 use App\Models\Approval;
 use App\Models\Channel;
@@ -19,6 +21,10 @@ use App\Models\TimeSlot;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use App\Services\Agent\AgentPostCreator;
+use App\Services\Agent\Drivers\AgentDriver;
+use App\Services\Agent\Drivers\AgentDriverManager;
+use App\Services\Agent\Exceptions\ToolRefused;
 use App\Services\Ai\AiCredits;
 use App\Services\Ai\AiWriter;
 use App\Services\Ai\AiWriterManager;
@@ -28,12 +34,16 @@ use App\Services\Social\FakeProvider;
 use App\Services\Social\FakeProviderState;
 use App\Services\Social\SocialProviderManager;
 use App\Support\ApprovalSettings;
+use App\Support\CurrentWorkspace;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
+use Tests\Support\ScriptedAgentDriver;
 use Tests\TestCase;
 
 /*
@@ -508,4 +518,127 @@ function leaveAiCredits(Workspace $workspace, int $remaining): AiCreditBalance
 function aiBalance(Workspace $workspace): AiCreditBalance
 {
     return app(AiCredits::class)->balanceFor($workspace);
+}
+
+/*
+|--------------------------------------------------------------------------
+| Agent mode helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Serve agent runs with the given driver (null = back to config).
+ */
+function useAgentDriver(?AgentDriver $driver): void
+{
+    app(AgentDriverManager::class)->resolveUsing($driver === null ? null : fn () => $driver);
+}
+
+/**
+ * Start a run as $user through the HTTP endpoint (the sync test queue runs
+ * it at once) and return it, fresh.
+ */
+function startAgentRun(User $user, int $posts = 3, string $goal = 'Next week posts about the winter menu'): AgentRun
+{
+    test()->actingAs($user)->post('/agent/runs', ['goal' => $goal, 'requested_posts' => $posts])->assertRedirect();
+
+    return AgentRun::acrossWorkspaces()->latest('id')->firstOrFail();
+}
+
+function agentPosts(Workspace $workspace): Collection
+{
+    return Post::acrossWorkspaces()->where('workspace_id', $workspace->id)->where('source', 'agent')->orderBy('id')->get();
+}
+
+/**
+ * Real concurrency for the daily cap: a file SQLite database shared by
+ * forked worker processes, each with its own connection, all creating agent
+ * drafts for one workspace at once.
+ *
+ * @return array{created: int, refused: int, errors: int}
+ */
+function agentRaceInSeparateProcesses(int $workers, int $attemptsEach): array
+{
+    $path = sys_get_temp_dir().'/socialflow-agent-race-'.Str::random(8).'.sqlite';
+    touch($path);
+
+    config(['database.connections.race' => [
+        'driver' => 'sqlite', 'database' => $path, 'prefix' => '', 'foreign_key_constraints' => true, 'busy_timeout' => 10000,
+    ]]);
+
+    try {
+        Artisan::call('migrate', ['--database' => 'race', '--force' => true]);
+        $default = config('database.default');
+        config(['database.default' => 'race']);
+        DB::purge('race');
+
+        $owner = User::factory()->create();
+        $workspace = Workspace::factory()->ownedBy($owner)->create(['plan' => 'pro']);
+        $channels = collect(range(1, 5))->map(fn () => channelIn($workspace, SocialProvider::Facebook));
+        $runs = collect(range(1, $workers))->map(fn () => AgentRun::factory()->create([
+            'workspace_id' => $workspace->id, 'user_id' => $owner->id, 'requested_posts' => 10,
+            'status' => AgentRunStatus::Running, 'reserved_credits' => 100,
+        ]));
+        DB::disconnect('race');
+
+        $pids = [];
+
+        foreach ($runs as $w => $run) {
+            $pid = pcntl_fork();
+
+            if ($pid === 0) {
+                // Child: own connection, then all attempts as fast as possible.
+                DB::purge('race');
+                $created = $refused = $errors = 0;
+
+                app(CurrentWorkspace::class)->set($workspace->id);
+                $creator = app(AgentPostCreator::class);
+                $texts = ScriptedAgentDriver::distinctTexts(12);
+
+                for ($i = 0; $i < $attemptsEach; $i++) {
+                    try {
+                        $creator->create($run, $texts[($w * $attemptsEach + $i) % 12]." (worker {$w}, try {$i})", [$channels[($w + $i) % 5]->id], [], null);
+                        $created++;
+                    } catch (ToolRefused) {
+                        $refused++;
+                    } catch (Throwable $e) {
+                        fwrite(STDERR, $e->getMessage()."\n");
+                        $errors++;
+                    }
+                }
+
+                file_put_contents("{$path}.{$w}", json_encode(compact('created', 'refused', 'errors')));
+                posix_kill(getmypid(), SIGKILL);
+            }
+
+            $pids[] = $pid;
+        }
+
+        foreach ($pids as $pid) {
+            pcntl_waitpid($pid, $status);
+        }
+
+        $total = ['created' => 0, 'refused' => 0, 'errors' => 0];
+
+        foreach (array_keys($pids) as $w) {
+            $part = json_decode((string) @file_get_contents("{$path}.{$w}"), true) ?: ['errors' => 1];
+
+            foreach ($total as $key => $value) {
+                $total[$key] = $value + (int) ($part[$key] ?? 0);
+            }
+
+            @unlink("{$path}.{$w}");
+        }
+
+        DB::purge('race');
+        $total['stored'] = DB::connection('race')->table('posts')->where('source', 'agent')->count();
+        expect($total['stored'])->toBe($total['created']);
+
+        config(['database.default' => $default]);
+
+        return $total;
+    } finally {
+        DB::purge('race');
+        @unlink($path);
+    }
 }

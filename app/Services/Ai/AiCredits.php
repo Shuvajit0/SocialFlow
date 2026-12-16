@@ -138,13 +138,13 @@ class AiCredits
     /**
      * @throws InsufficientAiCredits
      */
-    public function reserve(Workspace $workspace, ?User $user, string $action, int $credits, string $type = AiCreditLedgerEntry::TYPE_TEXT): AiCreditLedgerEntry
+    public function reserve(Workspace $workspace, ?User $user, string $action, int $credits, string $type = AiCreditLedgerEntry::TYPE_TEXT, ?int $agentRunId = null): AiCreditLedgerEntry
     {
         $prefix = $this->prefix($type);
         $credits = max(1, $credits);
         $balance = $this->balanceFor($workspace);
 
-        return DB::transaction(function () use ($workspace, $user, $action, $credits, $type, $prefix, $balance): AiCreditLedgerEntry {
+        return DB::transaction(function () use ($workspace, $user, $action, $credits, $type, $prefix, $balance, $agentRunId): AiCreditLedgerEntry {
             $reserved = DB::table('ai_credit_balances')
                 ->where('id', $balance->id)
                 ->whereRaw("{$prefix}_used + {$prefix}_reserved + ? <= {$prefix}_limit", [$credits])
@@ -160,6 +160,7 @@ class AiCredits
             $entry = new AiCreditLedgerEntry([
                 'balance_id' => $balance->id,
                 'user_id' => $user?->id,
+                'agent_run_id' => $agentRunId,
                 'type' => $type,
                 'action' => $action,
                 'status' => AiCreditLedgerEntry::STATUS_RESERVED,
@@ -253,9 +254,20 @@ class AiCredits
         $minutes ??= (int) config('assistant.credits.stale_reservation_minutes', 10);
         $released = 0;
 
+        // An agent run reserves for its whole run (queued job, up to
+        // agent.max_run_minutes): only stale once the run has ended or is
+        // older than that.
+        $agentCutoff = CarbonImmutable::now()->subMinutes(max($minutes, (int) config('agent.max_run_minutes', 15) + 5));
+
         AiCreditLedgerEntry::acrossWorkspaces()
             ->where('status', AiCreditLedgerEntry::STATUS_RESERVED)
             ->where('created_at', '<', CarbonImmutable::now()->subMinutes($minutes))
+            ->where(fn ($q) => $q->whereNull('agent_run_id')
+                ->orWhere('created_at', '<', $agentCutoff)
+                ->orWhereNotExists(fn ($runs) => $runs->select(DB::raw(1))
+                    ->from('agent_runs')
+                    ->whereColumn('agent_runs.id', 'ai_credit_ledger.agent_run_id')
+                    ->whereIn('agent_runs.status', ['queued', 'running'])))
             ->orderBy('id')
             ->each(function (AiCreditLedgerEntry $entry) use (&$released): void {
                 if ($this->refund($entry, 'stale reservation')->status === AiCreditLedgerEntry::STATUS_REFUNDED) {

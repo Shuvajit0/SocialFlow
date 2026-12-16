@@ -29,6 +29,10 @@
 | = about 1,000 tokens (config/assistant.php); image credits are only in the
 | data model until image generation ships. Unused credits don't carry over.
 |
+| agent: Agent mode (docs/PLAN.md, "Agent mode"). enabled = the plan has
+| it; token_budget = tokens one run may use (model steps plus captions); the
+| run reserves that many credits up front and gets the unused part back.
+|
 | upgrade_url: where "Upgrade" links point (no billing page yet).
 |
 */
@@ -40,6 +44,10 @@ return [
 
     'plans' => [
         'free' => [
+            'agent' => [
+                'enabled' => false,
+                'token_budget' => 0,
+            ],
             'ai' => [
                 'text_credits' => 50,
                 'image_credits' => 5,
@@ -58,6 +66,10 @@ return [
             ],
         ],
         'starter' => [
+            'agent' => [
+                'enabled' => true,
+                'token_budget' => 20000,
+            ],
             'ai' => [
                 'text_credits' => 500,
                 'image_credits' => 30,
@@ -76,6 +88,10 @@ return [
             ],
         ],
         'pro' => [
+            'agent' => [
+                'enabled' => true,
+                'token_budget' => 40000,
+            ],
             'ai' => [
                 'text_credits' => 2000,
                 'image_credits' => 150,
@@ -94,6 +110,10 @@ return [
             ],
         ],
         'agency' => [
+            'agent' => [
+                'enabled' => true,
+                'token_budget' => 80000,
+            ],
             'ai' => [
                 'text_credits' => 10000,
                 'image_credits' => 500,

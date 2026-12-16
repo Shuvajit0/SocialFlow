@@ -96,6 +96,29 @@ class PlanLimits
         return max(0, (int) (((array) ($this->plan($workspace)['ai'] ?? []))['image_credits'] ?? 0));
     }
 
+    /**
+     * Agent mode (docs/PLAN.md, "Agent mode") is part of the plan.
+     */
+    public function agentEnabled(Workspace $workspace): bool
+    {
+        return (bool) (((array) ($this->plan($workspace)['agent'] ?? []))['enabled'] ?? false);
+    }
+
+    /**
+     * Tokens one agent run may use; falls back to config('agent.token_budget').
+     */
+    public function agentTokenBudget(Workspace $workspace): int
+    {
+        $budget = ((array) ($this->plan($workspace)['agent'] ?? []))['token_budget'] ?? null;
+
+        return max(0, (int) ($budget ?: config('agent.token_budget', 40000)));
+    }
+
+    public function agentMessage(): string
+    {
+        return 'Agent mode is not part of your plan. Upgrade to let the agent draft posts for you.';
+    }
+
     public function aiCreditsMessage(): string
     {
         return "You've used all of this month's AI credits. Upgrade your plan for more; scheduled posts keep publishing as usual.";

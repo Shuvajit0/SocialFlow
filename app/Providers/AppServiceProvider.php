@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Agent\Drivers\AgentDriverManager;
 use App\Services\Ai\AiWriterManager;
 use App\Services\Reports\Pdf\ChromePdfRenderer;
 use App\Services\Reports\Pdf\FakePdfRenderer;
@@ -38,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Picks FakeAiWriter or SdkAiWriter per config('assistant.driver').
         $this->app->singleton(AiWriterManager::class);
+        $this->app->singleton(AgentDriverManager::class);
 
         // Media processing (ProcessMedia): GD driver, bound by interface so tests can mock it.
         $this->app->bind(ImageManagerInterface::class, fn () => ImageManager::gd());
@@ -64,6 +66,10 @@ class AppServiceProvider extends ServiceProvider
         // user's current workspace instead of CurrentWorkspace.
         RateLimiter::for('ai', fn (Request $request) => Limit::perMinute((int) config('assistant.rate_limit_per_minute', 20))
             ->by('ai:'.$request->user()?->id.':'.$request->user()?->current_workspace_id));
+
+        // Starting agent runs: a few per minute per user and workspace.
+        RateLimiter::for('agent', fn (Request $request) => Limit::perMinute(5)
+            ->by('agent:'.$request->user()?->id.':'.$request->user()?->current_workspace_id));
     }
 
     /**

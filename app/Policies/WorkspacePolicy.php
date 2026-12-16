@@ -22,6 +22,15 @@ class WorkspacePolicy
         return $this->is($user, $workspace, [WorkspaceRole::Owner, WorkspaceRole::Admin, WorkspaceRole::Editor]);
     }
 
+    /**
+     * Agent mode (docs/PLAN.md): the people who write content. The plan and
+     * the kill switch are checked separately (App\Services\Agent\AgentRuns).
+     */
+    public function useAgent(User $user, Workspace $workspace): bool
+    {
+        return $this->editContent($user, $workspace);
+    }
+
     public function manageChannels(User $user, Workspace $workspace): bool
     {
         return $this->is($user, $workspace, [WorkspaceRole::Owner, WorkspaceRole::Admin]);

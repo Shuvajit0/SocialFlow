@@ -17,6 +17,7 @@ enum NotificationType: string
     case MediaExpiring = 'media_expiring';
     case ReportReady = 'report_ready';
     case ScheduledReport = 'scheduled_report';
+    case AgentAlert = 'agent_alert';
 
     public function label(): string
     {
@@ -30,6 +31,7 @@ enum NotificationType: string
             self::MediaExpiring => 'My unused media will be deleted soon',
             self::ReportReady => 'A PDF report I asked for is ready',
             self::ScheduledReport => 'Scheduled analytics report',
+            self::AgentAlert => 'The AI agent was paused or needs attention',
         };
     }
 

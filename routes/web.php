@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Agent\AgentController;
+use App\Http\Controllers\Agent\AgentSettingsController;
+use App\Http\Controllers\Agent\BrandExampleController;
 use App\Http\Controllers\AiComposeController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ChannelController;
@@ -101,6 +104,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::put('workspace/settings', [WorkspaceSettingsController::class, 'update'])->name('workspace-settings.update');
             Route::put('workspace/settings/brand', [WorkspaceSettingsController::class, 'updateBrand'])->name('workspace-settings.brand.update');
             Route::put('workspace/settings/ai', [WorkspaceSettingsController::class, 'updateAi'])->name('workspace-settings.ai.update');
+            Route::put('workspace/settings/agent', [AgentSettingsController::class, 'update'])->name('workspace-settings.agent.update');
+            Route::post('workspace/settings/brand-examples', [BrandExampleController::class, 'store'])->name('brand-examples.store');
+            Route::post('workspace/settings/brand-examples/refresh', [BrandExampleController::class, 'refresh'])->middleware('throttle:10,1')->name('brand-examples.refresh');
+            Route::patch('workspace/settings/brand-examples/{example}', [BrandExampleController::class, 'update'])->whereNumber('example')->name('brand-examples.update');
             Route::put('workspace/settings/reports', [WorkspaceSettingsController::class, 'updateReports'])->name('workspace-settings.reports.update');
             Route::post('workspace/settings/logo', [WorkspaceSettingsController::class, 'storeLogo'])->name('workspace-settings.logo.store');
             Route::delete('workspace/settings/logo', [WorkspaceSettingsController::class, 'destroyLogo'])->name('workspace-settings.logo.destroy');
@@ -119,6 +126,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Composer AI helper: suggestions only (JSON), rate limited per user.
         Route::post('ai/compose', [AiComposeController::class, 'store'])->middleware('throttle:ai')->name('ai.compose');
+
+        // Agent mode (Assistant): runs are queued; the page polls their status.
+        Route::get('agent', [AgentController::class, 'index'])->name('agent.index');
+        Route::post('agent/runs', [AgentController::class, 'store'])->middleware('throttle:agent')->name('agent.runs.store');
+        Route::get('agent/runs/{run}', [AgentController::class, 'show'])->whereNumber('run')->name('agent.runs.show');
+        Route::get('agent/runs/{run}/status', [AgentController::class, 'status'])->whereNumber('run')->name('agent.runs.status');
 
         Route::get('approvals', [PostApprovalController::class, 'index'])->name('approvals.index');
         Route::post('posts/{post}/approve', [PostApprovalController::class, 'approve'])->name('posts.approve');

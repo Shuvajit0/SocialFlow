@@ -64,6 +64,7 @@ class HandleInertiaRequests extends Middleware
                         'approvePosts' => $gate->allows('approvePosts', $workspace),
                         'manageSettings' => $gate->allows('manageSettings', $workspace),
                         'viewWorkspaceTools' => $gate->allows('viewWorkspaceTools', $workspace),
+                        'useAgent' => $gate->allows('useAgent', $workspace),
                     ],
                 ];
             },

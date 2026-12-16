@@ -33,6 +33,7 @@ export type CurrentWorkspace = {
         approvePosts: boolean;
         manageSettings: boolean;
         viewWorkspaceTools: boolean;
+        useAgent: boolean;
     };
 };
 

@@ -34,6 +34,34 @@ Tests use Pest on in-memory SQLite (no Postgres/Redis needed):
 php artisan test
 ```
 
+## Security audits
+
+- The `security-audit` workflow runs `composer audit --locked` (fails on any advisory) and
+  `npm audit --audit-level=high` on every PR, on pushes to `main` and every Monday 03:00 UTC.
+- **Add its `audit` job as a required status check** in the branch protection of `main`
+  (Settings → Branches); the workflow alone doesn't block a merge.
+- Fixing an advisory: update only the affected package to its patched version, without a major bump:
+  `composer update vendor/package --with-dependencies`, or the one npm package. Never a full
+  `composer update` or `npm audit fix --force`. A fix that needs a major version is a separate change.
+- Ignoring: only an advisory **with no fixed version yet**, by its ID, in `composer.json`. JSON has no
+  comments, so the reason is the value (why we aren't exposed, when to check again):
+
+    ```json
+    "config": {
+        "audit": {
+            "ignore": {
+                "PKSA-xxxx-xxxx-xxxx": "No fix upstream yet; we don't use the affected feature. Recheck 2027-01."
+            }
+        }
+    }
+    ```
+
+    Remove the entry as soon as a fix is released.
+
+- Dependabot (`.github/dependabot.yml`): composer and npm get security-update PRs only; GitHub Actions
+  also get weekly grouped version updates. Security PRs need "Dependabot security updates" turned on in
+  Settings → Code security.
+
 ## Multi-tenancy
 
 - Tenant = `Workspace`; membership + role live in `workspace_user` (`App\Enums\WorkspaceRole`).

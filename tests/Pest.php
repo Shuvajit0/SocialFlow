@@ -8,6 +8,7 @@ use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
 use App\Jobs\ProcessMedia;
 use App\Jobs\PublishToChannel;
+use App\Models\AiCreditBalance;
 use App\Models\Approval;
 use App\Models\Channel;
 use App\Models\Media;
@@ -18,6 +19,9 @@ use App\Models\TimeSlot;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use App\Services\Ai\AiCredits;
+use App\Services\Ai\AiWriter;
+use App\Services\Ai\AiWriterManager;
 use App\Services\Reports\Pdf\ChromePdfRenderer;
 use App\Services\Reports\Pdf\PdfRenderer;
 use App\Services\Social\FakeProvider;
@@ -26,6 +30,7 @@ use App\Services\Social\SocialProviderManager;
 use App\Support\ApprovalSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
@@ -470,4 +475,37 @@ function popplerOn(string $tool, string $pdf, array $args = []): string
 function squashText(string $text): string
 {
     return (string) preg_replace('/\s+/u', '', Normalizer::normalize($text, Normalizer::FORM_C) ?: $text);
+}
+
+/*
+|--------------------------------------------------------------------------
+| AI helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Serve AI calls with the given writer (null = back to config('assistant.driver')).
+ */
+function useAiWriter(?AiWriter $writer): void
+{
+    app(AiWriterManager::class)->resolveUsing($writer === null ? null : fn () => $writer);
+}
+
+/**
+ * Set this month's text credits used so exactly $remaining are left.
+ */
+function leaveAiCredits(Workspace $workspace, int $remaining): AiCreditBalance
+{
+    $balance = app(AiCredits::class)->balanceFor($workspace);
+    DB::table('ai_credit_balances')->where('id', $balance->id)->update([
+        'text_credits_used' => max(0, $balance->text_credits_limit - $remaining),
+        'text_credits_reserved' => 0,
+    ]);
+
+    return $balance->refresh();
+}
+
+function aiBalance(Workspace $workspace): AiCreditBalance
+{
+    return app(AiCredits::class)->balanceFor($workspace);
 }

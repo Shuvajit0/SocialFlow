@@ -6,6 +6,7 @@ use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
+use App\Models\BrandProfile;
 use App\Models\Channel;
 use App\Models\Post;
 use App\Models\PostTarget;
@@ -140,6 +141,14 @@ class E2eSeeder extends Seeder
 
         $post('E2E published: thank you for 1,000 followers',
             PostStatus::Published, $today->setTime(8, 0), [$x], PostTargetStatus::Published);
+
+        // Brand context for the AI helper (ai.spec.ts; AI_DRIVER=fake).
+        BrandProfile::forceCreate([
+            'workspace_id' => $workspace->id,
+            'voice' => 'Warm, friendly, a little playful',
+            'audience' => 'Families and sweet lovers in Dhaka',
+            'do_dont' => 'Always mention home delivery. Never use slang.',
+        ]);
 
         $this->seedAnalytics();
     }

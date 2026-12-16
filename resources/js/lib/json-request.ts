@@ -6,6 +6,8 @@ export type JsonResult = {
     status: number;
     message: string | null;
     errors: Record<string, string>;
+    /** The whole parsed JSON body (null when empty or not JSON). */
+    body: unknown;
 };
 
 function xsrfToken(): string {
@@ -31,9 +33,11 @@ export async function postJson(
     });
 
     let json: { message?: string; errors?: Record<string, string[]> } = {};
+    let parsed: unknown = null;
 
     try {
-        json = await response.json();
+        parsed = await response.json();
+        json = (parsed ?? {}) as typeof json;
     } catch {
         // Empty or non-JSON body.
     }
@@ -44,5 +48,6 @@ export async function postJson(
         errors: Object.fromEntries(
             Object.entries(json.errors ?? {}).map(([k, v]) => [k, v[0]]),
         ),
+        body: parsed,
     };
 }

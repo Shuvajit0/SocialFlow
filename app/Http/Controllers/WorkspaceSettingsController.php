@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\WorkspaceRole;
+use App\Http\Presenters\AiPresenter;
+use App\Models\BrandProfile;
 use App\Models\Channel;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Plans\PlanLimits;
 use App\Services\Reports\ReportPeriods;
+use App\Support\AiSettings;
 use App\Support\ApprovalSettings;
 use App\Support\CurrentWorkspace;
 use App\Support\ReportBranding;
@@ -24,12 +27,13 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Workspace settings (owners and admins): the approval workflow, and
- * reports (PDF logo; the scheduled report email on Pro / Agency).
+ * Workspace settings (owners and admins): the approval workflow, the brand
+ * profile and AI features, and reports (PDF logo; the scheduled report email
+ * on Pro / Agency).
  */
 class WorkspaceSettingsController extends Controller
 {
-    public function edit(PlanLimits $limits): Response
+    public function edit(PlanLimits $limits, AiPresenter $ai): Response
     {
         $workspace = $this->workspace();
         Gate::authorize('manageSettings', $workspace);
@@ -40,6 +44,9 @@ class WorkspaceSettingsController extends Controller
         return Inertia::render('workspace-settings/index', [
             'approval' => ApprovalSettings::fromWorkspace($workspace)->toArray(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'provider', 'name']),
+            'brand' => (BrandProfile::query()->first() ?? new BrandProfile)->toFormArray(),
+            'ai' => AiSettings::fromWorkspace($workspace)->toArray(),
+            'plan' => $ai->settings($workspace),
             'reports' => [
                 'schedule' => [
                     ...$schedule->toArray(),
@@ -60,6 +67,51 @@ class WorkspaceSettingsController extends Controller
                 'logo_url' => ReportBranding::logoDataUri($workspace),
             ],
         ]);
+    }
+
+    /**
+     * Brand profile for AI prompts: voice, audience, do / don't.
+     */
+    public function updateBrand(Request $request): RedirectResponse
+    {
+        $workspace = $this->workspace();
+        Gate::authorize('manageSettings', $workspace);
+
+        $max = (int) config('assistant.limits.brand_field', 2000);
+        $data = $request->validate([
+            'voice' => ['nullable', 'string', "max:{$max}"],
+            'audience' => ['nullable', 'string', "max:{$max}"],
+            'do_dont' => ['nullable', 'string', "max:{$max}"],
+        ]);
+
+        // Scoped + unique per workspace: one row, created on first save.
+        $profile = BrandProfile::query()->firstOrNew();
+        $profile->fill(array_map(fn ($v) => blank($v) ? null : trim((string) $v), $data));
+        $profile->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand profile saved.']);
+
+        return back();
+    }
+
+    /**
+     * AI features on / off for the workspace.
+     */
+    public function updateAi(Request $request): RedirectResponse
+    {
+        $workspace = $this->workspace();
+        Gate::authorize('manageSettings', $workspace);
+
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+
+        DB::transaction(function () use ($workspace, $data): void {
+            $locked = Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
+            (new AiSettings(enabled: (bool) $data['enabled']))->saveTo($locked);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['enabled'] ? 'AI features turned on.' : 'AI features turned off.']);
+
+        return back();
     }
 
     /**

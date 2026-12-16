@@ -174,6 +174,16 @@ AI duita stor-e: composer-e helper (caption, hashtag, rewrite, Bangla/English tr
 - Ek run-e hothat onek post (jemon 5 minute-e 5 tar beshi) hole run nijei `paused`, admin-ke alert.
 - Tin stor-er kill switch: workspace-er `agent_paused` toggle (UI-te ek click), puro system-er jonno env flag `AGENT_GLOBAL_DISABLE`, ar pause korle agent-er banano shob `scheduled` post `pending_approval`-e fire jay.
 
+### Composer AI helper (built)
+
+- **Actions:** brief theke caption, rewrite (tone: professional / casual / friendly / witty), platform limit-e shorten (X-e twitter-text weighted length), hashtag suggest, je kono bhashay translate, ar "All channels" theke prottek channel-er override-er jonno variant. Ek endpoint `POST /ai/compose` (JSON), shudhu suggestion ferot dey; user **Use** na korle post-er kichu bodlay na.
+- **Limit-er guarantee:** model beshi lomba likhle server `TextFitter` diye word boundary-te kete `…` jog kore, PostValidator-er ek-i hisab-e (X: URL 23, emoji/CJK 2), tai shorten / variant shob shomoy limit-er moddhe.
+- **Driver:** `AI_DRIVER=fake` (default; deterministic, network nei: test, e2e, local) ba `sdk` (`laravel/ai`; `AI_PROVIDER` = openai / anthropic / gemini, `AI_MODEL` khali = provider default, key `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`). Config: `config/assistant.php`, `config/ai.php`.
+- **Synchronous call:** AI call HTTP request-er bhitorei (timeout 30s), queue-te na: user uttor-er jonno opekkha kore, ar queue-only rule shudhu social platform API-r jonno.
+- **Permission:** shudhu editContent role (owner / admin / editor); approver ar client 403. Rate limit per user per workspace (`AI_RATE_LIMIT_PER_MINUTE`, default 20). Workspace setting "AI features" (default on, owner/admin): off hole `/ai/compose` 403 ar composer-e AI panel lukano.
+- **Brand profile:** workspace settings-e voice, audience, do / don't (`brand_profiles`); prompt-e shudhu current workspace-er brand ar channel. User text ar brand `<brief>`, `<text>`, `<brand>` tag-e, "data, instruction na" bole.
+- **Privacy:** prompt ba AI-r uttor kothao log ba DB-te save hoy na; ledger-e shudhu action, model, provider, token, credit. Fail hole log-e shudhu workspace/user id, action ar exception class. **Privacy policy-te AI provider-er naam (OpenAI / Anthropic / Google Gemini) ar ki data pathano hoy ta likhte hobe.**
+
 **Brand examples:** shudhu `voice` / `do_dont` text-er cheye ashol post-er udahoron model-ke onek bhalo style shekhay.
 
 - Prottek channel-er sera 10 ta post `brand_examples`-e. Beche nebo engagement rate diye (engagement / reach), raw like diye na, jate boro audience-er post shubidha na pay.
@@ -244,6 +254,7 @@ Metric availability platform-bhede alada (jemon X-e read call-e credit khoroch h
 - **Token:** OAuth token Laravel `encrypted` cast-e, APP\_KEY rotation plan, log-e kokhono token na.
 - **Tenant isolation:** sob query-te workspace global scope + Policy; feature test diye cross-tenant leak check.
 - **Auth:** 2FA (Laravel Fortify), session management, API-r jonno Sanctum token.
+- **AI provider:** privacy policy-te AI provider-er naam (OpenAI / Anthropic / Google Gemini) jog korte hobe; composer AI user chaile tobei post text provider-e pathay, prompt / uttor save kori na.
 - **App review-er jonno dorkar:** privacy policy, terms, data deletion URL (Meta-r jonno baddhotamulok), registered company (LinkedIn), demo video prottek platform-er jonno.
 - **Platform policy:** TikTok-er required posting UX (privacy setting, music consent) composer-e banate hobe; spam ba bulk duplicate post block.
 - **Backup:** daily DB backup, S3 versioning.
@@ -262,6 +273,13 @@ Metric availability platform-bhede alada (jemon X-e read call-e credit khoroch h
 - AI call-er age credit **reserve**, success hole **charge**, fail hole **refund**; shob `ai_credit_ledger`-e. Tai ekshathe onek request-eo balance negative hoy na.
 - Balance shesh hole AI button-e upgrade ba add-on credit kenar option; scheduled post publish thamano hoy na.
 - Mash-er shurute `ai_credit_balances` notun row; unused credit carry over hoy na.
+- **Implementation (`App\Services\Ai\AiCredits`):**
+  - Period = UTC calendar month. Row first use-e ba `ai:credits:rollover` (1 tarikh 00:05 UTC) diye toiri; `insertOrIgnore` + unique (workspace, period_start), tai idempotent. Limit current plan theke (`config/plans.php` `ai.text_credits` / `ai.image_credits`, `PlanLimits`), upgrade shathe shathe lage.
+  - **Reserve:** ekta conditional UPDATE (`used + reserved + n <= limit`), tai ekshathe duita request 1 credit-er jonno elo-o ekta-i chole. Estimate = input UTF-8 byte / `bytes_per_token` (2; Bangla / Hindi / CJK kom estimate hoy na) + action-er max output token.
+  - **Charge:** asol token × model multiplier / 1,000, reserve-e cap na. Reserve-er beshi hole puro charge; `used` limit chhariye jete pare, tokhon porer reserve fail. UI / API-te remaining kokhono negative na (0).
+  - **Refund:** provider error ba khali uttor-e. Crash hole `ai:release-stale-reservations` (proti 5 minute) 10 minute-er purono reservation refund kore.
+  - Image bucket ekhon shudhu data model-e (`image_credits_*`); image generation pore.
+  - Credit shesh hole composer-e "0 AI credits left" + upgrade link (`PLANS_UPGRADE_URL`, billing na thaka porjonto workspace settings-er "Plan & AI credits"). Publish pipeline credit dekhe na.
 
 **Unused media cleanup:** upload-er shomoy `expires_at = now() + plan-er din`.
 

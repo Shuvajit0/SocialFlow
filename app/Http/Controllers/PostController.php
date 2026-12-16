@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PostStatus;
 use App\Enums\WorkspaceRole;
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
+use App\Http\Presenters\AiPresenter;
 use App\Http\Presenters\PostPresenter;
 use App\Http\Requests\Posts\ReschedulePostRequest;
 use App\Http\Requests\Posts\SavePostRequest;
@@ -272,6 +273,8 @@ class PostController extends Controller
             'accept' => collect(config('media.types'))->pluck('mimes')->flatten()->implode(','),
             'prefill' => $post === null ? $this->prefill($request) : null,
             'status' => $request->session()->get('status'),
+            // AI helper: on/off, credits left (never negative), upgrade link.
+            'ai' => app(AiPresenter::class)->composer($request->user(), app(CurrentWorkspace::class)->get()),
         ]);
     }
 

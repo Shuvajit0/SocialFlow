@@ -11,10 +11,11 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Everything a workspace's plan allows, read from config/plans.php.
- * (Channel limits and AI credits will live here too.)
+ * (Channel limits will live here too.)
  *
  * Metrics sync frequency: metricCheckpoints() and channelSyncEveryDays().
  * Reports: scheduledReports() and reportPoweredBy().
+ * AI credits per month: aiTextCredits() and aiImageCredits().
  */
 class PlanLimits
 {
@@ -77,6 +78,32 @@ class PlanLimits
     public function reportPoweredBy(Workspace $workspace): bool
     {
         return (bool) (((array) ($this->plan($workspace)['reports'] ?? []))['powered_by'] ?? false);
+    }
+
+    /**
+     * Text AI credits per month (composer helper, later Agent mode).
+     */
+    public function aiTextCredits(Workspace $workspace): int
+    {
+        return max(0, (int) (((array) ($this->plan($workspace)['ai'] ?? []))['text_credits'] ?? 0));
+    }
+
+    /**
+     * Image AI credits per month (image generation is not built yet).
+     */
+    public function aiImageCredits(Workspace $workspace): int
+    {
+        return max(0, (int) (((array) ($this->plan($workspace)['ai'] ?? []))['image_credits'] ?? 0));
+    }
+
+    public function aiCreditsMessage(): string
+    {
+        return "You've used all of this month's AI credits. Upgrade your plan for more; scheduled posts keep publishing as usual.";
+    }
+
+    public function upgradeUrl(): string
+    {
+        return (string) config('plans.upgrade_url', '/workspace/settings#plan');
     }
 
     /**

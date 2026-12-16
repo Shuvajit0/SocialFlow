@@ -25,13 +25,25 @@
 | are on every plan); powered_by = a small "Made with SocialFlow" link in the
 | PDF footer.
 |
+| ai: monthly AI credits (docs/PLAN.md, "Monthly AI credits"). 1 text credit
+| = about 1,000 tokens (config/assistant.php); image credits are only in the
+| data model until image generation ships. Unused credits don't carry over.
+|
+| upgrade_url: where "Upgrade" links point (no billing page yet).
+|
 */
 
 return [
     'default' => 'free',
 
+    'upgrade_url' => env('PLANS_UPGRADE_URL', '/workspace/settings#plan'),
+
     'plans' => [
         'free' => [
+            'ai' => [
+                'text_credits' => 50,
+                'image_credits' => 5,
+            ],
             'max_members' => 1,
             'max_clients' => 1,
             'metrics' => [
@@ -46,6 +58,10 @@ return [
             ],
         ],
         'starter' => [
+            'ai' => [
+                'text_credits' => 500,
+                'image_credits' => 30,
+            ],
             'max_members' => 5,
             'max_clients' => 3,
             'metrics' => [
@@ -60,6 +76,10 @@ return [
             ],
         ],
         'pro' => [
+            'ai' => [
+                'text_credits' => 2000,
+                'image_credits' => 150,
+            ],
             'max_members' => 15,
             'max_clients' => 10,
             'metrics' => [
@@ -74,6 +94,10 @@ return [
             ],
         ],
         'agency' => [
+            'ai' => [
+                'text_credits' => 10000,
+                'image_credits' => 500,
+            ],
             'max_members' => null,
             'max_clients' => null,
             'metrics' => [

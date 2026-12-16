@@ -14,6 +14,8 @@ import PostController from '@/actions/App/Http/Controllers/PostController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
+import { AiAssist } from '@/components/posts/ai-assist';
+import type { Variant } from '@/components/posts/ai-assist';
 import { CommentThread } from '@/components/posts/comment-thread';
 import { MediaPicker } from '@/components/posts/media-picker';
 import { PostPreview } from '@/components/posts/post-previews';
@@ -30,6 +32,7 @@ import { statusLabel } from '@/lib/post-status';
 import { cn } from '@/lib/utils';
 import { create, index } from '@/routes/posts';
 import type {
+    ComposerAi,
     ComposerChannel,
     ComposerMedia,
     ComposerPost,
@@ -75,6 +78,7 @@ export default function Composer({
     status,
     thread,
     approval,
+    ai,
 }: {
     post: ComposerPost | null;
     channels: ComposerChannel[];
@@ -88,6 +92,8 @@ export default function Composer({
     thread: ThreadEntry[];
     /** Approval applies to this user on these channels (empty = all). */
     approval: { applies: boolean; channel_ids: number[] };
+    /** AI helper state; hidden when disabled for the workspace or role. */
+    ai: ComposerAi;
 }) {
     const editable = post?.editable ?? true;
     const isDraft = post === null || post.status === 'draft';
@@ -248,6 +254,41 @@ export default function Composer({
     const editorDisabled =
         !editable ||
         (currentChannel !== null && !isCustomized(currentChannel.id));
+
+    // AI suggestions change the text only when the user accepts one.
+    const acceptAiText = (text: string) => {
+        cjkCheck(text);
+
+        if (currentChannel) {
+            setData('overrides', {
+                ...data.overrides,
+                [String(currentChannel.id)]: text,
+            });
+        } else {
+            setData('content', text);
+        }
+    };
+
+    const insertAiText = (snippet: string) => {
+        const current = currentChannel
+            ? (data.overrides[String(currentChannel.id)] ?? data.content)
+            : data.content;
+        // A hashtag after a hashtag joins with a space, else a new paragraph.
+        const separator =
+            current === '' || /\s$/.test(current)
+                ? ''
+                : /#[\p{L}\p{M}\p{N}_]+$/u.test(current)
+                  ? ' '
+                  : '\n\n';
+
+        acceptAiText(current + separator + snippet);
+    };
+
+    const acceptAiVariants = (variants: Variant[]) => {
+        const next = { ...data.overrides };
+        variants.forEach((v) => (next[String(v.channel_id)] = v.text));
+        setData('overrides', next);
+    };
 
     const channelError = (id: number) =>
         [allErrors[`targets.${id}.content`], allErrors[`targets.${id}.media`]]
@@ -473,6 +514,19 @@ export default function Composer({
                                     );
                                 })}
                             </div>
+
+                            {ai.enabled && (
+                                <AiAssist
+                                    ai={ai}
+                                    text={editorValue}
+                                    currentChannel={currentChannel}
+                                    selected={selected}
+                                    disabled={!editable || processing}
+                                    onUse={acceptAiText}
+                                    onInsert={insertAiText}
+                                    onUseVariants={acceptAiVariants}
+                                />
+                            )}
 
                             {selected.map((c) =>
                                 channelError(c.id) ? (

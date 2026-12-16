@@ -10,6 +10,9 @@ use App\Http\Controllers\PostApprovalController;
 use App\Http\Controllers\PostCommentController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PostMediaController;
+use App\Http\Controllers\Reports\ReportController;
+use App\Http\Controllers\Reports\ReportExportController;
+use App\Http\Controllers\Reports\ReportUnsubscribeController;
 use App\Http\Controllers\Team\CurrentWorkspaceController;
 use App\Http\Controllers\Team\InvitationAcceptController;
 use App\Http\Controllers\Team\InvitationController;
@@ -30,6 +33,16 @@ Route::post('invitations/{invitation}/accept', [InvitationAcceptController::clas
     ->whereNumber('invitation')
     ->name('invitations.accept');
 
+// "Stop receiving this report" from the scheduled report email: signed, no login.
+Route::get('reports/unsubscribe/{workspace}/{user}', [ReportUnsubscribeController::class, 'show'])
+    ->middleware('signed')
+    ->whereNumber(['workspace', 'user'])
+    ->name('reports.unsubscribe');
+Route::post('reports/unsubscribe/{workspace}/{user}', [ReportUnsubscribeController::class, 'destroy'])
+    ->middleware(['signed', 'throttle:20,1'])
+    ->whereNumber(['workspace', 'user'])
+    ->name('reports.unsubscribe.confirm');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     // Users without any workspace land here (no `workspace` middleware, so it
     // cannot redirect to itself).
@@ -44,10 +57,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
 
+    // Report downloads: signed (relative, so the bell can link to them) and
+    // checked against the report's own workspace, not the current one.
+    Route::get('reports/{report}/download', [ReportController::class, 'download'])
+        ->middleware('signed:relative')
+        ->whereNumber('report')
+        ->name('reports.download');
+
     // Everything that needs a tenant goes inside the `workspace` group.
     Route::middleware('workspace')->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('reports/export.csv', [ReportExportController::class, 'csv'])->name('reports.export.csv');
+        Route::post('reports', [ReportController::class, 'store'])->middleware('throttle:10,1')->name('reports.store');
 
         // Channels, media and team: not for clients.
         Route::middleware('workspace.tools')->group(function () {
@@ -76,6 +98,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::get('workspace/settings', [WorkspaceSettingsController::class, 'edit'])->name('workspace-settings.edit');
             Route::put('workspace/settings', [WorkspaceSettingsController::class, 'update'])->name('workspace-settings.update');
+            Route::put('workspace/settings/reports', [WorkspaceSettingsController::class, 'updateReports'])->name('workspace-settings.reports.update');
+            Route::post('workspace/settings/logo', [WorkspaceSettingsController::class, 'storeLogo'])->name('workspace-settings.logo.store');
+            Route::delete('workspace/settings/logo', [WorkspaceSettingsController::class, 'destroyLogo'])->name('workspace-settings.logo.destroy');
         });
 
         Route::get('calendar', [CalendarController::class, 'index'])->name('calendar');

@@ -16,3 +16,8 @@ Schedule::command('media:cleanup-expired')->daily()->withoutOverlapping()->onOne
 // Analytics (docs/PLAN.md, "Analytics dashboard"); frequency per plan in config/plans.php.
 Schedule::command('metrics:dispatch-due')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('metrics:sync-channels')->dailyAt('02:15')->withoutOverlapping()->onOneServer();
+
+// Reports (docs/PLAN.md, "Reports"): every 15 minutes covers half / quarter
+// hour timezones (e.g. Asia/Kathmandu +5:45) for the 9 AM send time.
+Schedule::command('reports:dispatch-due')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('reports:prune')->dailyAt('03:40')->withoutOverlapping()->onOneServer();

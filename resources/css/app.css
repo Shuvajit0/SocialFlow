@@ -9,6 +9,23 @@
 @import '@fontsource/hind-siliguri/400.css';
 @import '@fontsource/hind-siliguri/500.css';
 @import '@fontsource/hind-siliguri/600.css';
+/*
+ * Fallbacks for other scripts (the product is international). Same stack as
+ * the PDF report (App\Services\Reports\ReportFonts). unicode-range: a
+ * browser downloads a font file only when the page has that script. CJK
+ * (JP / SC / KR) is ~100 @font-face rules per font, so its CSS is a separate
+ * chunk loaded only when CJK text appears (resources/js/lib/cjk-fonts.ts).
+ */
+@import '@fontsource/noto-sans-arabic/400.css';
+@import '@fontsource/noto-sans-arabic/600.css';
+@import '@fontsource/noto-sans-hebrew/400.css';
+@import '@fontsource/noto-sans-hebrew/600.css';
+@import '@fontsource/noto-sans-devanagari/400.css';
+@import '@fontsource/noto-sans-devanagari/600.css';
+@import '@fontsource/noto-sans-thai/400.css';
+@import '@fontsource/noto-sans-thai/600.css';
+@import '@fontsource/noto-sans/400.css';
+@import '@fontsource/noto-sans/600.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -17,9 +34,11 @@
 
 @theme {
     --font-sans:
-        'Instrument Sans', 'Hind Siliguri', ui-sans-serif, system-ui,
-        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+        'Instrument Sans', 'Hind Siliguri', 'Noto Sans Arabic',
+        'Noto Sans Hebrew', 'Noto Sans Devanagari', 'Noto Sans Thai',
+        'Noto Sans', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR',
+        ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);

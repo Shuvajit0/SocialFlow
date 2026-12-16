@@ -15,6 +15,8 @@ enum NotificationType: string
     case ChannelReconnect = 'channel_reconnect';
     case PublishFailed = 'publish_failed';
     case MediaExpiring = 'media_expiring';
+    case ReportReady = 'report_ready';
+    case ScheduledReport = 'scheduled_report';
 
     public function label(): string
     {
@@ -26,11 +28,30 @@ enum NotificationType: string
             self::ChannelReconnect => 'A channel needs to be reconnected',
             self::PublishFailed => 'Publishing failed or needs checking',
             self::MediaExpiring => 'My unused media will be deleted soon',
+            self::ReportReady => 'A PDF report I asked for is ready',
+            self::ScheduledReport => 'Scheduled analytics report',
         };
     }
 
     public function defaultEmail(): bool
     {
         return $this !== self::PostCommented;
+    }
+
+    /**
+     * Shown on the email preferences page. The scheduled report is turned off
+     * per workspace instead (its unsubscribe link, or the admin's recipient list).
+     */
+    public function configurable(): bool
+    {
+        return $this !== self::ScheduledReport;
+    }
+
+    /**
+     * @return array<int, self>
+     */
+    public static function configurableCases(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $type) => $type->configurable()));
     }
 }

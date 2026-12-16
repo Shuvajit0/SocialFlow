@@ -23,3 +23,8 @@ it('runs a metrics queue per platform under its own supervisor', function () {
 
     expect(config('horizon.defaults.supervisor-metrics.connection'))->toBe('redis');
 });
+
+it('runs the reports queue under its own supervisor', function () {
+    expect(config('horizon.defaults.supervisor-reports.queue'))->toBe([config('reports.queue')])
+        ->and(config('horizon.defaults.supervisor-reports.timeout'))->toBeGreaterThan(config('reports.pdf.timeout'));
+});

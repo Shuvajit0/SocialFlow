@@ -10,6 +10,7 @@ use App\Models\PostMetric;
 use App\Models\PostTarget;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -74,22 +75,42 @@ class AnalyticsDashboard
      *
      * @return Collection<int, array{target: PostTarget, likes: int, comments: int, shares: int, reach: int, impressions: int}>
      */
-    protected function periodRows(CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $asOf, ?int $channelId): Collection
+    public function periodRows(CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $asOf, ?int $channelId): Collection
     {
-        $targets = PostTarget::query()
-            ->with(['channel:id,workspace_id,name,provider', 'post:id,workspace_id,content,status'])
-            ->where('status', PostTargetStatus::Published)
-            ->where('published_at', '>=', $start)
-            ->where('published_at', '<', $end)
-            ->whereHas('post', fn (Builder $q) => $q->where('status', '!=', PostStatus::Draft))
-            ->when($channelId !== null, fn (Builder $q) => $q->where('channel_id', $channelId))
-            ->orderBy('published_at')
-            ->get();
+        $targets = $this->targetsQuery($start, $end, $channelId)->orderBy('published_at')->get();
 
         if ($targets->isEmpty()) {
             return collect();
         }
 
+        return $this->withMetrics($targets, $asOf);
+    }
+
+    /**
+     * The published, non-draft targets of [start, end): what every report
+     * counts (the CSV export chunks over this same query).
+     *
+     * @return Builder<PostTarget>
+     */
+    public function targetsQuery(CarbonImmutable $start, CarbonImmutable $end, ?int $channelId): Builder
+    {
+        return PostTarget::query()
+            ->with(['channel:id,workspace_id,name,provider', 'post:id,workspace_id,content,status'])
+            ->where('status', PostTargetStatus::Published)
+            ->where('published_at', '>=', $start)
+            ->where('published_at', '<', $end)
+            ->whereHas('post', fn (Builder $q) => $q->where('status', '!=', PostStatus::Draft))
+            ->when($channelId !== null, fn (Builder $q) => $q->where('channel_id', $channelId));
+    }
+
+    /**
+     * Each target with the counters of its latest snapshot as of `$asOf`.
+     *
+     * @param  EloquentCollection<int, PostTarget>  $targets
+     * @return Collection<int, array{target: PostTarget, likes: int, comments: int, shares: int, reach: int, impressions: int}>
+     */
+    public function withMetrics(EloquentCollection $targets, CarbonImmutable $asOf): Collection
+    {
         // Oldest first, so the last one per target wins.
         $latest = [];
         PostMetric::query()

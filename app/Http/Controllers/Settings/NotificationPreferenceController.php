@@ -24,7 +24,7 @@ class NotificationPreferenceController extends Controller
                 'key' => $t->value,
                 'label' => $t->label(),
                 'email' => $email[$t->value],
-            ], NotificationType::cases()),
+            ], NotificationType::configurableCases()),
         ]);
     }
 
@@ -35,7 +35,7 @@ class NotificationPreferenceController extends Controller
             'email.*' => ['boolean'],
         ]);
 
-        $unknown = array_diff(array_keys($data['email']), array_column(NotificationType::cases(), 'value'));
+        $unknown = array_diff(array_keys($data['email']), array_column(NotificationType::configurableCases(), 'value'));
         abort_if($unknown !== [], 422, 'Unknown notification type.');
 
         NotificationPreferences::saveEmail($request->user(), $data['email']);

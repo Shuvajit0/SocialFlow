@@ -39,7 +39,7 @@ final class NotificationPreferences
     {
         $clean = [];
 
-        foreach (NotificationType::cases() as $type) {
+        foreach (NotificationType::configurableCases() as $type) {
             $clean[$type->value] = (bool) ($email[$type->value] ?? false);
         }
 

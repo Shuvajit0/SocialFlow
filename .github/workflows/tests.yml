@@ -31,8 +31,9 @@ jobs:
         with:
           node-version: '22'
 
-      # No Postgres in CI: `composer setup` migrates a throwaway sqlite file
-      # (the tests themselves use in-memory sqlite from phpunit.xml).
+      # Fast full check on sqlite: `composer setup` migrates a throwaway sqlite
+      # file and the tests use in-memory sqlite from phpunit.xml. The
+      # `tests-postgres` job below runs the suite on Postgres (production DB).
       - name: Setup Application
         env:
           DB_CONNECTION: sqlite
@@ -43,3 +44,56 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+  # Production runs on Postgres, which is stricter than sqlite (uuid/jsonb
+  # columns, types, constraints). The env below overrides phpunit.xml's
+  # sqlite defaults, which are not forced.
+  tests-postgres:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: socialflow_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: socialflow_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          extensions: pdo_pgsql
+          coverage: none
+
+      # No Node build needed: TestCase calls withoutVite().
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run tests on Postgres
+        run: php artisan test

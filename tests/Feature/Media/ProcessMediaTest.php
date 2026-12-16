@@ -47,7 +47,8 @@ it('creates WebP preview variants for an image', function () {
     expect($media->status)->toBe(MediaStatus::Ready)
         ->and($media->width)->toBe(3000)
         ->and($media->height)->toBe(2000)
-        ->and(array_keys($media->variants))->toBe(['thumb', 'large'])
+        // jsonb on Postgres does not keep key order, so compare as a set.
+        ->and(array_keys($media->variants))->toEqualCanonicalizing(['thumb', 'large'])
         ->and($media->variants['thumb']['width'])->toBe(400)
         ->and($media->variants['large']['width'])->toBe(2048)
         ->and($media->variants['thumb']['mime'])->toBe('image/webp')

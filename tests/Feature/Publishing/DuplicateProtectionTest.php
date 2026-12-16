@@ -4,6 +4,7 @@ use App\Enums\PostTargetStatus;
 use App\Jobs\PublishToChannel;
 use App\Models\PostTarget;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 /**
  * Simulates a worker that stalls between claiming the row and starting the
@@ -36,16 +37,17 @@ it('never publishes a target that already has an external post id', function () 
 
 it('exits when another worker holds a fresh lock', function () {
     $target = queuedTarget();
+    $otherWorker = (string) Str::uuid();
     PostTarget::acrossWorkspaces()->whereKey($target->id)->update([
         'status' => PostTargetStatus::Publishing,
         'locked_at' => now()->subMinute(),
-        'job_uuid' => 'other-worker',
+        'job_uuid' => $otherWorker,
     ]);
 
     runPublishJob($target);
 
     $fresh = freshTarget($target);
-    expect($fresh->job_uuid)->toBe('other-worker')
+    expect($fresh->job_uuid)->toBe($otherWorker)
         ->and($fresh->status)->toBe(PostTargetStatus::Publishing)
         ->and(fakeState()->publishCount())->toBe(0);
 });
@@ -101,8 +103,9 @@ it('stops an old job that lost its lock to a newer job after a stale release', f
 it('stops an old job whose row was claimed by a newer job that has not called the API yet', function () {
     $target = queuedTarget();
     $old = new StallingPublishToChannel($target->id);
+    $newWorker = (string) Str::uuid();
 
-    StallingPublishToChannel::$whileStalled = function () use ($target): void {
+    StallingPublishToChannel::$whileStalled = function () use ($target, $newWorker): void {
         $this->travel(11)->minutes();
         Queue::fake();
         $this->artisan('posts:release-stale-locks')->assertSuccessful();
@@ -111,14 +114,14 @@ it('stops an old job whose row was claimed by a newer job that has not called th
         PostTarget::acrossWorkspaces()->whereKey($target->id)->update([
             'status' => PostTargetStatus::Publishing,
             'locked_at' => now(),
-            'job_uuid' => 'new-worker',
+            'job_uuid' => $newWorker,
         ]);
     };
 
     runPublishJob($old);
 
     $fresh = freshTarget($target);
-    expect($fresh->job_uuid)->toBe('new-worker')
+    expect($fresh->job_uuid)->toBe($newWorker)
         ->and($fresh->publish_started_at)->toBeNull()
         ->and($fresh->status)->toBe(PostTargetStatus::Publishing)
         ->and(fakeState()->publishCalls)->toBe(0);
@@ -126,15 +129,16 @@ it('stops an old job whose row was claimed by a newer job that has not called th
 
 it('never takes over a stale lock whose API call had already started', function () {
     $target = queuedTarget();
+    $crashedWorker = (string) Str::uuid();
     PostTarget::acrossWorkspaces()->whereKey($target->id)->update([
         'status' => PostTargetStatus::Publishing,
         'locked_at' => now()->subMinutes(30),
-        'job_uuid' => 'crashed-worker',
+        'job_uuid' => $crashedWorker,
         'publish_started_at' => now()->subMinutes(30),
     ]);
 
     runPublishJob($target);
 
-    expect(freshTarget($target)->job_uuid)->toBe('crashed-worker')
+    expect(freshTarget($target)->job_uuid)->toBe($crashedWorker)
         ->and(fakeState()->publishCalls)->toBe(0);
 });

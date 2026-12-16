@@ -32,6 +32,9 @@ return [
         'rate_limit_retry_after' => 120,
         'token_ttl_days' => 60,
         'base_url' => env('SOCIAL_FAKE_BASE_URL', 'https://fake.socialflow.test'),
+        // Fake engagement follows this audience's local time (evenings best),
+        // and metrics:backfill-fake picks publish hours in it.
+        'audience_timezone' => env('SOCIAL_FAKE_AUDIENCE_TIMEZONE', 'Asia/Dhaka'),
     ],
 
     'publish' => [

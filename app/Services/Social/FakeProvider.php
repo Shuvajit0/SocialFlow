@@ -5,6 +5,7 @@ namespace App\Services\Social;
 use App\Enums\SocialProvider as Platform;
 use App\Models\Channel;
 use App\Models\PostTarget;
+use App\Services\Analytics\ContentType;
 use App\Services\Social\Data\ChannelMetrics;
 use App\Services\Social\Data\ConnectedAccount;
 use App\Services\Social\Data\PostMetrics;
@@ -150,7 +151,9 @@ class FakeProvider implements SocialProvider
      * Deterministic metrics of a target at a moment: the same target and time
      * always give the same numbers, and they never go down as time passes.
      * Each channel has its own typical reach and engagement; a post varies by
-     * about ±10% around it. Also used by `metrics:backfill-fake`.
+     * about ±10% around it, then by when it went out and what it is made of
+     * (performanceFactors()), so insights show a real pattern, not noise.
+     * Also used by `metrics:backfill-fake`.
      */
     public function postMetricsAt(PostTarget $target, CarbonInterface $at): PostMetrics
     {
@@ -164,8 +167,10 @@ class FakeProvider implements SocialProvider
         $channelReach = 800 + self::noise("channel-reach:{$target->channel_id}") * 3_200;
         $channelRate = 0.02 + self::noise("channel-rate:{$target->channel_id}") * 0.04;
 
-        $reach = (int) round($channelReach * (0.9 + 0.2 * self::noise("post-reach:{$target->id}")) * $share);
-        $rate = $channelRate * (0.8 + 0.4 * self::noise("post-rate:{$target->id}"));
+        [$reachFactor, $rateFactor] = $this->performanceFactors($target, $publishedAt);
+
+        $reach = (int) round($channelReach * (0.9 + 0.2 * self::noise("post-reach:{$target->id}")) * $share * $reachFactor);
+        $rate = $channelRate * (0.8 + 0.4 * self::noise("post-rate:{$target->id}")) * $rateFactor;
         $impressions = (int) round($reach * (1.2 + 0.4 * self::noise("post-impressions:{$target->id}")));
         $engagements = $reach * $rate;
 
@@ -178,6 +183,45 @@ class FakeProvider implements SocialProvider
             clicks: (int) round($reach * (0.01 + 0.02 * self::noise("post-clicks:{$target->id}"))),
             capturedAt: CarbonImmutable::instance($at),
         );
+    }
+
+    /**
+     * [reach factor, engagement rate factor] of a post, from its publish
+     * time in the fake audience's timezone (social.fake.audience_timezone)
+     * and its content type:
+     *
+     * - 19:00–21:59 engage best (×1.7), lunch 12:00–13:59 ×1.25, night
+     *   00:00–06:59 worst (×0.6); Friday and Saturday a little more (×1.1).
+     * - Video reaches and engages most, then multiple images, then one image;
+     *   text only is the baseline.
+     *
+     * @return array{0: float, 1: float}
+     */
+    public function performanceFactors(PostTarget $target, CarbonInterface $publishedAt): array
+    {
+        $local = CarbonImmutable::instance($publishedAt)->setTimezone((string) ($this->config['audience_timezone'] ?? 'UTC'));
+
+        $rate = match (true) {
+            $local->hour >= 19 && $local->hour <= 21 => 1.7,
+            $local->hour >= 12 && $local->hour <= 13 => 1.25,
+            $local->hour <= 6 => 0.6,
+            default => 1.0,
+        };
+
+        if (in_array($local->dayOfWeek, [CarbonInterface::FRIDAY, CarbonInterface::SATURDAY], true)) {
+            $rate *= 1.1;
+        }
+
+        $type = ContentType::classify($target->post?->media ?? []);
+
+        [$typeReach, $typeRate] = match ($type) {
+            ContentType::Video => [1.6, 1.35],
+            ContentType::MultipleImages => [1.25, 1.15],
+            ContentType::Image => [1.1, 1.05],
+            ContentType::Text => [1.0, 1.0],
+        };
+
+        return [$typeReach, $rate * $typeRate];
     }
 
     /**

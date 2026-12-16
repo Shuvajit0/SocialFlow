@@ -1,16 +1,43 @@
 import { Form, Head, router } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import ChannelSettingsController from '@/actions/App/Http/Controllers/ChannelSettingsController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatRate } from '@/lib/analytics-format';
 import { formatTime } from '@/lib/calendar-dates';
 import { index } from '@/routes/channels';
 
 type Slot = { id: number; day_of_week: number; time: string; timezone: string };
+
+type SuggestedSlot = {
+    day_of_week: number;
+    time: string;
+    label: string;
+    posts: number;
+    engagement_rate: number | null;
+    /** The channel already has a slot at this day and time. */
+    exists: boolean;
+};
+
+type Suggestions = {
+    source: 'channel' | 'platform' | 'workspace' | null;
+    source_label: string | null;
+    slots: SuggestedSlot[];
+};
 
 const timezones: string[] = (() => {
     try {
@@ -33,6 +60,7 @@ export default function ChannelSettings({
     timezone,
     canManage,
     status,
+    suggestions,
 }: {
     channel: { id: number; provider: string; name: string };
     slots: Slot[];
@@ -40,6 +68,7 @@ export default function ChannelSettings({
     timezone: string;
     canManage: boolean;
     status?: string;
+    suggestions: Suggestions;
 }) {
     const remove = (slot: Slot) =>
         router.delete(
@@ -131,6 +160,14 @@ export default function ChannelSettings({
                 </section>
 
                 {canManage && (
+                    <SuggestSlots
+                        channelId={channel.id}
+                        suggestions={suggestions}
+                        timezone={timezone}
+                    />
+                )}
+
+                {canManage && (
                     <section className="space-y-3">
                         <h2 className="text-sm font-medium">Add a slot</h2>
                         <Form
@@ -204,6 +241,125 @@ export default function ChannelSettings({
                 )}
             </div>
         </>
+    );
+}
+
+/**
+ * "Suggest slots from best times": the analytics best times (this channel's,
+ * else all channels on its platform, else the whole workspace), confirmed
+ * in a dialog. Exactly the slots shown are sent; the server adds only the
+ * ones that are still best times and not already slots.
+ */
+function SuggestSlots({
+    channelId,
+    suggestions,
+    timezone,
+}: {
+    channelId: number;
+    suggestions: Suggestions;
+    timezone: string;
+}) {
+    const [open, setOpen] = useState(false);
+    const [processing, setProcessing] = useState(false);
+    const available = suggestions.slots.length > 0;
+    const toAdd = suggestions.slots.filter((s) => !s.exists);
+
+    const confirm = () =>
+        router.post(
+            ChannelSettingsController.storeSuggestedSlots.url(channelId),
+            {
+                slots: suggestions.slots.map((s) => ({
+                    day_of_week: s.day_of_week,
+                    time: s.time,
+                })),
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => {
+                    setProcessing(false);
+                    setOpen(false);
+                },
+            },
+        );
+
+    return (
+        <section className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!available}
+                    onClick={() => setOpen(true)}
+                    data-testid="suggest-slots"
+                >
+                    <Sparkles /> Suggest slots from best times
+                </Button>
+                {!available && (
+                    <span
+                        className="text-xs text-muted-foreground"
+                        data-testid="suggest-slots-empty"
+                    >
+                        Not enough analytics yet: best times need a few weeks of
+                        published posts.
+                    </span>
+                )}
+            </div>
+
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Suggested slots</DialogTitle>
+                        <DialogDescription
+                            data-testid="suggest-source"
+                            data-source={suggestions.source ?? ''}
+                        >
+                            {suggestions.source_label}: the best times of the
+                            last 90 days, in {timezone.replaceAll('_', ' ')}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ul
+                        className="divide-y rounded-lg border"
+                        data-testid="suggested-slot-list"
+                    >
+                        {suggestions.slots.map((s) => (
+                            <li
+                                key={`${s.day_of_week}-${s.time}`}
+                                className="flex items-center justify-between gap-3 p-3 text-sm"
+                                data-testid="suggested-slot"
+                                data-day={s.day_of_week}
+                                data-time={s.time}
+                                data-exists={s.exists ? 'true' : 'false'}
+                            >
+                                <span className="font-medium">{s.label}</span>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                    {s.exists
+                                        ? 'Already a slot'
+                                        : `${formatRate(s.engagement_rate)} · ${s.posts} posts`}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="button" variant="ghost">
+                                Cancel
+                            </Button>
+                        </DialogClose>
+                        <Button
+                            type="button"
+                            onClick={confirm}
+                            disabled={processing || toAdd.length === 0}
+                            data-testid="confirm-suggested-slots"
+                        >
+                            {toAdd.length === 0
+                                ? 'All already added'
+                                : `Add ${toAdd.length} ${toAdd.length === 1 ? 'slot' : 'slots'}`}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </section>
     );
 }
 

@@ -47,6 +47,28 @@ final class MetricMath
     }
 
     /**
+     * Engagement rate shrunk toward a prior, for ranking groups of very
+     * different sizes: the group counts as if it also had `$priorPosts`
+     * average posts (reach `$averageReach`) at `$priorRate`:
+     *
+     *   (Σ eng + k × prior_rate × avg_reach) / (Σ reach + k × avg_reach)
+     *
+     * So 3 lucky posts at 9% don't outrank 20 steady posts at 5%. With k = 0
+     * it is the plain aggregate rate. Null when there is nothing to divide.
+     */
+    public static function shrunkEngagementRate(int $engagements, int $reach, ?float $priorRate, float $averageReach, int $priorPosts): ?float
+    {
+        $priorReach = $priorRate === null ? 0.0 : max(0, $priorPosts) * $averageReach;
+        $denominator = $reach + $priorReach;
+
+        if ($denominator <= 0) {
+            return null;
+        }
+
+        return ($engagements + ($priorRate ?? 0.0) * $priorReach) / $denominator;
+    }
+
+    /**
      * Relative change in percent: (current − previous) / previous × 100.
      * Null when there is nothing to compare with (previous null or 0).
      */

@@ -75,6 +75,19 @@
     --viz-grid: #e5e5e5;
     --viz-axis-text: #666666;
     --viz-hover: rgb(0 0 0 / 0.04);
+    /*
+     * Best-time heatmap: sequential blue, low -> high engagement rate
+     * (dataviz reference ramp, steps 250/350/450/550/700). Lightness is
+     * monotone and the lowest step clears 2:1 on the surface, so it never
+     * reads as "no data" (validate_palette.js validateOrdinal: pass).
+     */
+    --viz-heat-1: #84b9f3;
+    --viz-heat-2: #519ced;
+    --viz-heat-3: #257de0;
+    --viz-heat-4: #1b64be;
+    --viz-heat-5: #0e3d7e;
+    --viz-heat-empty: #f2f2f2;
+    --viz-hatch: #b3b3b3;
 
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -116,6 +129,14 @@
     --viz-grid: #333333;
     --viz-axis-text: #9c9c9c;
     --viz-hover: rgb(255 255 255 / 0.06);
+    /* Dark: its own steps, anchored at the dark end (650/550/400/300/150). */
+    --viz-heat-1: #0f4a96;
+    --viz-heat-2: #1b64be;
+    --viz-heat-3: #338ced;
+    --viz-heat-4: #6aabf1;
+    --viz-heat-5: #b6d5f8;
+    --viz-heat-empty: #1f1f1f;
+    --viz-hatch: #5c5c5c;
 
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);

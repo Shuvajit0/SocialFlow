@@ -359,6 +359,31 @@ function snapshotOf(PostTarget $target, array $counters, DateTimeInterface|strin
 }
 
 /**
+ * A published target with a 7d snapshot (or the given checkpoint) and the
+ * given media attached to its post.
+ *
+ * @param  array<string, int>  $counters
+ * @param  array<int, string>  $media  'image' / 'video'
+ */
+function insightPost(Channel $channel, string $publishedAt, array $counters, array $media = [], ?MetricCheckpoint $checkpoint = MetricCheckpoint::OneWeek, PostStatus $status = PostStatus::Published): PostTarget
+{
+    $target = publishedTarget($channel, $publishedAt, $status);
+
+    if ($checkpoint !== null) {
+        snapshotOf($target, $counters, $checkpoint->dueAt($target->published_at), $checkpoint);
+    }
+
+    foreach ($media as $i => $type) {
+        $item = $type === 'video'
+            ? Media::factory()->video()->create(['workspace_id' => $channel->workspace_id])
+            : Media::factory()->create(['workspace_id' => $channel->workspace_id]);
+        Post::acrossWorkspaces()->findOrFail($target->post_id)->media()->attach($item->id, ['order' => $i]);
+    }
+
+    return $target;
+}
+
+/**
  * Serve every platform with the given provider (null = back to config).
  *
  * @param  (Closure(SocialProvider): App\Services\Social\SocialProvider)|null  $factory

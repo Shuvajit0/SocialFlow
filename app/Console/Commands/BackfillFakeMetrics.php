@@ -3,11 +3,14 @@
 namespace App\Console\Commands;
 
 use App\Enums\ChannelStatus;
+use App\Enums\MediaStatus;
+use App\Enums\MediaType;
 use App\Enums\MetricCheckpoint;
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Models\Channel;
 use App\Models\ChannelMetric;
+use App\Models\Media;
 use App\Models\Post;
 use App\Models\PostMetric;
 use App\Models\PostTarget;
@@ -19,13 +22,21 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Fills dev / e2e databases with analytics history, so the dashboard has
- * something to show: daily channel metrics and a published post every two
- * days per channel, each with its due 1h / 24h / 7d snapshots. All numbers
- * come from FakeProvider (deterministic per channel / target).
+ * something to show: daily channel metrics and three published posts a day
+ * per channel (now and then a fourth at an off-peak hour), each with its due 1h / 24h / 7d snapshots. All numbers come
+ * from FakeProvider (deterministic per channel / target).
+ *
+ * Posts go out at typical local hours (social.fake.audience_timezone) and
+ * are a mix of text, one image, several images and video (placeholder
+ * files from database/fixtures/backfill), so the best-time heatmap and the
+ * content type comparison show FakeProvider's pattern.
  *
  * Only runs with SOCIAL_DRIVER=fake, never in production: it writes fake
  * published posts into the workspace.
@@ -37,8 +48,44 @@ class BackfillFakeMetrics extends Command
     /** Marker in post_targets.settings of every post this command made. */
     public const MARKER = 'fake_backfill';
 
-    /** One post per channel every this many days. */
-    protected const POST_EVERY_DAYS = 2;
+    /** `original_name` prefix of the placeholder media this command made. */
+    public const MEDIA_PREFIX = 'backfill-';
+
+    /**
+     * One post a day per group: the local hour is one of the group's hours.
+     * Covers night (06:00), lunch and evening, so cells are comparable.
+     */
+    protected const HOURS = [
+        [6, 9, 11],
+        [12, 13, 16],
+        [19, 20, 21, 23],
+    ];
+
+    /**
+     * Now and then (OCCASIONAL_CHANCE a day) an extra post at an off-peak
+     * hour, so some heatmap cells have only a post or two ("not enough data").
+     */
+    protected const OCCASIONAL_HOURS = [7, 10, 14, 17, 22];
+
+    protected const OCCASIONAL_CHANCE = 0.25;
+
+    /** Cumulative share of each content type: 40% text, 25% image, 15% images, 20% video. */
+    protected const CONTENT_MIX = [
+        ['text', 0.40],
+        ['image', 0.65],
+        ['images', 0.80],
+        ['video', 1.00],
+    ];
+
+    /** Placeholder files: [fixture, thumbnail fixture, type, mime]. */
+    protected const MEDIA_FIXTURES = [
+        ['image-1.jpg', 'image-1-thumb.webp', MediaType::Image, 'image/jpeg'],
+        ['image-2.jpg', 'image-2-thumb.webp', MediaType::Image, 'image/jpeg'],
+        ['image-3.jpg', 'image-3-thumb.webp', MediaType::Image, 'image/jpeg'],
+        ['image-4.jpg', 'image-4-thumb.webp', MediaType::Image, 'image/jpeg'],
+        ['video.mp4', 'video-thumb.webp', MediaType::Video, 'video/mp4'],
+        ['video.mp4', 'video-thumb.webp', MediaType::Video, 'video/mp4'],
+    ];
 
     protected const CONTENT = [
         'Fresh out of the oven this morning. Come early, they go fast!',
@@ -111,10 +158,15 @@ class BackfillFakeMetrics extends Command
             }
 
             Post::query()->whereKey($existing->all())->get()->each->delete();
+            $this->backfillMedia()->each(function (Media $media): void {
+                $media->deleteFiles();
+                $media->forceDelete();
+            });
         }
 
         $channels = Channel::query()->where('status', ChannelStatus::Active)->orderBy('id')->get();
         $posts = 0;
+        $media = $channels->isEmpty() ? collect() : $this->createMedia($workspace);
 
         foreach ($channels as $channel) {
             $provider = $providers->for($channel->provider);
@@ -124,7 +176,7 @@ class BackfillFakeMetrics extends Command
             }
 
             $this->backfillChannelMetrics($channel, $provider, $days, $now);
-            $posts += $this->backfillPosts($workspace, $channel, $provider, $days, $now);
+            $posts += $this->backfillPosts($workspace, $channel, $provider, $days, $now, $media);
         }
 
         $this->components->info("Workspace #{$workspace->id}: {$channels->count()} channel(s), {$posts} post(s), {$days} day(s).");
@@ -152,75 +204,189 @@ class BackfillFakeMetrics extends Command
         ChannelMetric::query()->upsert($rows, ['channel_id', 'date'], ['followers', 'impressions', 'updated_at']);
     }
 
-    protected function backfillPosts(Workspace $workspace, Channel $channel, FakeProvider $provider, int $days, CarbonImmutable $now): int
+    /**
+     * @return Collection<int, Media>
+     */
+    protected function backfillMedia(): Collection
+    {
+        return Media::withTrashed()->where('original_name', 'like', self::MEDIA_PREFIX.'%')->get();
+    }
+
+    /**
+     * Copies the placeholder fixtures to the media disk as ready, kept
+     * (expires_at null) media rows, shared by the backfilled posts.
+     *
+     * @return Collection<string, Collection<int, Media>> keyed by MediaType value
+     */
+    protected function createMedia(Workspace $workspace): Collection
+    {
+        $disk = (string) config('media.disk');
+        $fixtures = database_path('fixtures/backfill');
+        $created = collect();
+
+        foreach (self::MEDIA_FIXTURES as $i => [$file, $thumb, $type, $mime]) {
+            $base = "workspaces/{$workspace->id}/media/".Str::uuid();
+            $path = $base.'.'.pathinfo($file, PATHINFO_EXTENSION);
+            $thumbPath = $base.'-thumb.webp';
+
+            Storage::disk($disk)->put($path, (string) file_get_contents("{$fixtures}/{$file}"));
+            Storage::disk($disk)->put($thumbPath, (string) file_get_contents("{$fixtures}/{$thumb}"));
+
+            $created->push(Media::query()->create([
+                'uploaded_by' => $workspace->owner_id,
+                'disk' => $disk,
+                'path' => $path,
+                'original_name' => self::MEDIA_PREFIX.($i + 1).'-'.$file,
+                'mime' => $mime,
+                'type' => $type,
+                'size' => (int) filesize("{$fixtures}/{$file}"),
+                'width' => 640,
+                'height' => 640,
+                'duration' => $type === MediaType::Video ? 1.0 : null,
+                'variants' => [
+                    $type === MediaType::Image ? 'thumb' : 'thumbnail' => [
+                        'path' => $thumbPath, 'width' => 320, 'height' => 320,
+                        'size' => (int) filesize("{$fixtures}/{$thumb}"), 'mime' => 'image/webp',
+                    ],
+                ],
+                'status' => MediaStatus::Ready,
+                'expires_at' => null,
+            ]));
+        }
+
+        return $created->groupBy(fn (Media $m) => $m->type->value);
+    }
+
+    /**
+     * Media ids (in order) for a post of the given content kind.
+     *
+     * @param  Collection<string, Collection<int, Media>>  $media
+     * @return array<int, int>
+     */
+    protected function mediaFor(string $kind, Collection $media, string $key): array
+    {
+        $images = $media->get(MediaType::Image->value, collect())->values();
+        $videos = $media->get(MediaType::Video->value, collect())->values();
+        $pick = fn (Collection $items, string $salt) => $items->isEmpty() ? null
+            : $items[(int) floor(FakeProvider::noise("{$key}:{$salt}") * $items->count())];
+
+        $ids = match ($kind) {
+            'image' => [$pick($images, 'image')?->id],
+            'images' => $images->sortBy(fn (Media $m) => FakeProvider::noise("{$key}:order:{$m->id}"))
+                ->take(2 + (int) floor(FakeProvider::noise("{$key}:count") * 2))->pluck('id')->all(),
+            'video' => [$pick($videos, 'video')?->id],
+            default => [],
+        };
+
+        return array_values(array_filter($ids));
+    }
+
+    protected function contentKind(string $key): string
+    {
+        $roll = FakeProvider::noise("{$key}:type");
+
+        foreach (self::CONTENT_MIX as [$kind, $upTo]) {
+            if ($roll < $upTo) {
+                return $kind;
+            }
+        }
+
+        return 'text';
+    }
+
+    /**
+     * @param  Collection<string, Collection<int, Media>>  $media
+     */
+    protected function backfillPosts(Workspace $workspace, Channel $channel, FakeProvider $provider, int $days, CarbonImmutable $now, Collection $media): int
     {
         $created = 0;
-        $offset = $channel->id % self::POST_EVERY_DAYS;
+        $timezone = (string) config('social.fake.audience_timezone', 'UTC');
+        $today = $now->setTimezone($timezone)->startOfDay();
 
-        for ($d = $days - $offset; $d >= 0; $d -= self::POST_EVERY_DAYS) {
-            // Between 08:00 and 20:59 UTC.
-            $hour = 8 + (int) floor(FakeProvider::noise("backfill-hour:{$channel->id}:{$d}") * 13);
-            $minute = (int) floor(FakeProvider::noise("backfill-minute:{$channel->id}:{$d}") * 60);
-            $publishedAt = $now->subDays($d)->setTime($hour, $minute);
+        for ($d = $days; $d >= 0; $d--) {
+            $groups = self::HOURS;
 
-            if ($publishedAt->gt($now)) {
-                continue;
+            if (FakeProvider::noise("backfill:{$channel->id}:{$d}:occasional") < self::OCCASIONAL_CHANCE) {
+                $groups[] = self::OCCASIONAL_HOURS;
             }
 
-            $content = self::CONTENT[(int) floor(FakeProvider::noise("backfill-content:{$channel->id}:{$d}") * count(self::CONTENT))];
+            foreach ($groups as $group => $hours) {
+                $key = "backfill:{$channel->id}:{$d}:{$group}";
+                $hour = $hours[(int) floor(FakeProvider::noise("{$key}:hour") * count($hours))];
+                $minute = (int) floor(FakeProvider::noise("{$key}:minute") * 60);
+                $publishedAt = $today->subDays($d)->setTime($hour, $minute)->utc();
 
-            $post = Post::query()->create([
-                'author_id' => $workspace->owner_id,
-                'content' => $content,
-                'status' => PostStatus::Published,
-                'scheduled_at' => $publishedAt,
-            ]);
-
-            $target = PostTarget::query()->create([
-                'post_id' => $post->id,
-                'channel_id' => $channel->id,
-                'settings' => [self::MARKER => true],
-                'status' => PostTargetStatus::Published,
-            ]);
-
-            $externalId = 'fake_'.$channel->provider->value.'_backfill_'.$target->id;
-            $target->forceFill([
-                'external_post_id' => $externalId,
-                'url' => rtrim((string) config('social.fake.base_url'), '/').'/'.$channel->provider->value.'/posts/'.$externalId,
-                'published_at' => $publishedAt,
-                'attempts' => 1,
-            ])->save();
-
-            $snapshots = [];
-
-            foreach (MetricCheckpoint::cases() as $checkpoint) {
-                $bucketAt = $checkpoint->dueAt($publishedAt);
-
-                if ($bucketAt->gt($now)) {
+                if ($publishedAt->gt($now)) {
                     continue;
                 }
 
-                $metrics = $provider->postMetricsAt($target, $bucketAt);
-                $snapshots[] = [
-                    'workspace_id' => $target->workspace_id,
-                    'post_target_id' => $target->id,
-                    'channel_id' => $channel->id,
-                    'checkpoint' => $checkpoint->value,
-                    ...array_intersect_key($metrics->toArray(), array_flip(PostMetric::COUNTERS)),
-                    'captured_at' => $bucketAt,
-                    'bucket_at' => $bucketAt,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
+                $this->backfillPost($workspace, $channel, $provider, $now, $publishedAt, $key, $this->mediaFor($this->contentKind($key), $media, $key));
+                $created++;
             }
-
-            if ($snapshots !== []) {
-                PostMetric::query()->insertOrIgnore($snapshots);
-            }
-
-            $created++;
         }
 
         return $created;
+    }
+
+    /**
+     * @param  array<int, int>  $mediaIds
+     */
+    protected function backfillPost(Workspace $workspace, Channel $channel, FakeProvider $provider, CarbonImmutable $now, CarbonImmutable $publishedAt, string $key, array $mediaIds): void
+    {
+        $content = self::CONTENT[(int) floor(FakeProvider::noise("{$key}:content") * count(self::CONTENT))];
+
+        $post = Post::query()->create([
+            'author_id' => $workspace->owner_id,
+            'content' => $content,
+            'status' => PostStatus::Published,
+            'scheduled_at' => $publishedAt,
+        ]);
+
+        $post->media()->attach(collect($mediaIds)->mapWithKeys(fn (int $id, int $order) => [$id => ['order' => $order]])->all());
+        $post->load('media:media.id,media.type');
+
+        $target = PostTarget::query()->create([
+            'post_id' => $post->id,
+            'channel_id' => $channel->id,
+            'settings' => [self::MARKER => true],
+            'status' => PostTargetStatus::Published,
+        ]);
+
+        $externalId = 'fake_'.$channel->provider->value.'_backfill_'.$target->id;
+        $target->forceFill([
+            'external_post_id' => $externalId,
+            'url' => rtrim((string) config('social.fake.base_url'), '/').'/'.$channel->provider->value.'/posts/'.$externalId,
+            'published_at' => $publishedAt,
+            'attempts' => 1,
+        ])->save();
+        // FakeProvider reads the content type from the post's media.
+        $target->setRelation('post', $post);
+
+        $snapshots = [];
+
+        foreach (MetricCheckpoint::cases() as $checkpoint) {
+            $bucketAt = $checkpoint->dueAt($publishedAt);
+
+            if ($bucketAt->gt($now)) {
+                continue;
+            }
+
+            $metrics = $provider->postMetricsAt($target, $bucketAt);
+            $snapshots[] = [
+                'workspace_id' => $target->workspace_id,
+                'post_target_id' => $target->id,
+                'channel_id' => $channel->id,
+                'checkpoint' => $checkpoint->value,
+                ...array_intersect_key($metrics->toArray(), array_flip(PostMetric::COUNTERS)),
+                'captured_at' => $bucketAt,
+                'bucket_at' => $bucketAt,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if ($snapshots !== []) {
+            PostMetric::query()->insertOrIgnore($snapshots);
+        }
     }
 }

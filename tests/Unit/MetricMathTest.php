@@ -62,3 +62,14 @@ it('gives the change of a rate in percentage points', function () {
         ->and(MetricMath::percentagePointChange(null, 0.02))->toBeNull()
         ->and(MetricMath::percentagePointChange(0.02, null))->toBeNull();
 });
+
+it('shrinks a rate toward the prior by k average posts', function () {
+    // 3 posts at 9% (reach 1,000 each), prior 2% with average reach 1,000, k = 5:
+    // (270 + 5 × 0.02 × 1000) / (3000 + 5000) = 370 / 8000.
+    expect(MetricMath::shrunkEngagementRate(270, 3000, 0.02, 1000, 5))->toEqualWithDelta(370 / 8000, 1e-12)
+        // k = 0 is the plain aggregate rate.
+        ->and(MetricMath::shrunkEngagementRate(270, 3000, 0.02, 1000, 0))->toEqualWithDelta(0.09, 1e-12)
+        // A big cell barely moves.
+        ->and(MetricMath::shrunkEngagementRate(5000, 100_000, 0.02, 1000, 5))->toEqualWithDelta(5100 / 105_000, 1e-12)
+        ->and(MetricMath::shrunkEngagementRate(0, 0, null, 0, 5))->toBeNull();
+});

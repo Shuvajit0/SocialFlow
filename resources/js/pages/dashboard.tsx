@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import PostController from '@/actions/App/Http/Controllers/PostController';
+import { InsightsSection } from '@/components/analytics/insights';
 import {
     Card,
     CardContent,
@@ -32,7 +33,13 @@ import {
     formatSigned,
 } from '@/lib/analytics-format';
 import { dashboard } from '@/routes';
-import type { Analytics, ChannelOption, Kpi } from '@/types/analytics';
+import type {
+    Analytics,
+    ChannelOption,
+    Insights,
+    Kpi,
+    PlatformOption,
+} from '@/types/analytics';
 
 // The chart library is only downloaded when the dashboard renders charts.
 const TrendCharts = lazy(() =>
@@ -47,10 +54,12 @@ const PlatformBars = lazy(() =>
 );
 
 type Props = {
-    filters: { range: number; channel: number | null };
+    filters: { range: number; channel: number | null; platform: string | null };
     ranges: number[];
     channels: ChannelOption[];
+    platforms: PlatformOption[];
     analytics: Analytics;
+    insights: Insights;
 };
 
 const ALL = 'all';
@@ -59,16 +68,24 @@ export default function Dashboard({
     filters,
     ranges,
     channels,
+    platforms,
     analytics,
+    insights,
 }: Props) {
     const visit = (next: Partial<Props['filters']>) => {
         const query = { ...filters, ...next };
+
+        // A channel already implies its platform.
+        if (query.channel) {
+            query.platform = null;
+        }
 
         router.get(
             dashboard.url({
                 query: {
                     range: query.range,
                     ...(query.channel ? { channel: query.channel } : {}),
+                    ...(query.platform ? { platform: query.platform } : {}),
                 },
             }),
             {},
@@ -218,6 +235,14 @@ export default function Dashboard({
                         </CardContent>
                     </Card>
                 )}
+
+                <InsightsSection
+                    insights={insights}
+                    platforms={platforms}
+                    platform={filters.platform}
+                    channelSelected={filters.channel !== null}
+                    onPlatformChange={(platform) => visit({ platform })}
+                />
             </div>
         </>
     );

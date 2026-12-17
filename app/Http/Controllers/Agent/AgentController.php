@@ -32,7 +32,7 @@ class AgentController extends Controller
 {
     public function __construct(protected AgentRunPresenter $presenter) {}
 
-    public function index(PlanLimits $limits, AgentKillSwitch $killSwitch, AiCredits $credits): Response
+    public function index(Request $request, PlanLimits $limits, AgentKillSwitch $killSwitch, AiCredits $credits): Response
     {
         $workspace = $this->workspace();
         Gate::authorize('useAgent', $workspace);
@@ -44,7 +44,7 @@ class AgentController extends Controller
             'agent' => [
                 'enabled' => $enabled,
                 'upgrade_message' => $enabled ? null : $limits->agentMessage(),
-                'upgrade_url' => $limits->upgradeUrl(),
+                'upgrade_url' => $limits->upgradeUrlFor($request->user(), $workspace),
                 'paused' => $workspace->agent_paused,
                 'globally_disabled' => $killSwitch->globallyDisabled(),
                 'disabled_message' => $reason === null ? null : $killSwitch->message($reason),

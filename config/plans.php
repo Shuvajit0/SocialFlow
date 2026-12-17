@@ -33,14 +33,17 @@
 | it; token_budget = tokens one run may use (model steps plus captions); the
 | run reserves that many credits up front and gets the unused part back.
 |
-| upgrade_url: where "Upgrade" links point (no billing page yet).
+| upgrade_url: where "Upgrade" links point: the billing page (only the
+| billing owner can open it; others are asked to contact them). Prices and
+| Stripe live in config/billing.php; a workspace's plan is set by
+| App\Services\Billing\BillingSync.
 |
 */
 
 return [
     'default' => 'free',
 
-    'upgrade_url' => env('PLANS_UPGRADE_URL', '/workspace/settings#plan'),
+    'upgrade_url' => env('PLANS_UPGRADE_URL', '/billing'),
 
     'plans' => [
         'free' => [

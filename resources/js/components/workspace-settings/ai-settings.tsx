@@ -10,7 +10,8 @@ export type BrandProfile = { voice: string; audience: string; do_dont: string };
 export type PlanSummary = {
     name: string;
     credits: AiCredits;
-    upgrade_url: string;
+    /** Null unless the user is the billing owner. */
+    upgrade_url: string | null;
 };
 
 const FIELDS: { key: keyof BrandProfile; label: string; hint: string }[] = [
@@ -154,9 +155,21 @@ export function AiSettings({
                 </p>
                 <p className="text-sm text-muted-foreground">
                     Unused credits don't carry over. Running out never stops
-                    scheduled posts from publishing. Billing and plan upgrades
-                    are coming soon.
+                    scheduled posts from publishing.
                 </p>
+                {plan.upgrade_url ? (
+                    <a
+                        href={plan.upgrade_url}
+                        className="inline-block text-sm font-medium underline"
+                        data-testid="settings-manage-billing"
+                    >
+                        Manage plan &amp; billing
+                    </a>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        Only the workspace owner can change the plan.
+                    </p>
+                )}
             </section>
         </div>
     );

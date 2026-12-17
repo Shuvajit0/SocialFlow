@@ -34,6 +34,7 @@ export type CurrentWorkspace = {
         manageSettings: boolean;
         viewWorkspaceTools: boolean;
         useAgent: boolean;
+        manageBilling: boolean;
     };
 };
 

@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\Workspace;
 use App\Services\Agent\Drivers\AgentDriverManager;
 use App\Services\Ai\AiWriterManager;
+use App\Services\Billing\BillingGateway;
+use App\Services\Billing\FakeBillingGateway;
+use App\Services\Billing\StripeBillingGateway;
 use App\Services\Reports\Pdf\ChromePdfRenderer;
 use App\Services\Reports\Pdf\FakePdfRenderer;
 use App\Services\Reports\Pdf\GotenbergPdfRenderer;
@@ -22,6 +26,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageManagerInterface;
+use Laravel\Cashier\Cashier;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -52,6 +57,15 @@ class AppServiceProvider extends ServiceProvider
             default => new ChromePdfRenderer(config('reports.pdf.chrome_path'), (int) config('reports.pdf.timeout', 90)),
         });
         $this->app->singleton(FakePdfRenderer::class);
+
+        // Billing (docs/PLAN.md, "Billing"): the webhook route is our own
+        // (routes/web.php, 400 on a bad signature); config('billing.driver')
+        // = stripe | fake picks the Checkout / Portal gateway.
+        Cashier::ignoreRoutes();
+        $this->app->singleton(FakeBillingGateway::class);
+        $this->app->bind(BillingGateway::class, fn () => config('billing.driver') === 'fake'
+            ? $this->app->make(FakeBillingGateway::class)
+            : $this->app->make(StripeBillingGateway::class));
     }
 
     /**
@@ -60,6 +74,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // The workspace is the Stripe customer; Stripe Tax on Checkout.
+        Cashier::useCustomerModel(Workspace::class);
+
+        if (config('billing.tax')) {
+            Cashier::calculateTaxes();
+        }
 
         // Composer AI helper: per user, per workspace. Throttling runs before
         // SetCurrentWorkspace (middleware priority), so the key reads the

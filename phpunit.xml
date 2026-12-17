@@ -22,6 +22,16 @@
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BILLING_DRIVER" value="fake"/>
+        <env name="STRIPE_KEY" value=""/>
+        <env name="STRIPE_SECRET" value=""/>
+        <env name="STRIPE_WEBHOOK_SECRET" value="whsec_test_secret"/>
+        <env name="STRIPE_PRICE_STARTER_MONTHLY" value="price_starter_monthly"/>
+        <env name="STRIPE_PRICE_STARTER_YEARLY" value="price_starter_yearly"/>
+        <env name="STRIPE_PRICE_PRO_MONTHLY" value="price_pro_monthly"/>
+        <env name="STRIPE_PRICE_PRO_YEARLY" value="price_pro_yearly"/>
+        <env name="STRIPE_PRICE_AGENCY_MONTHLY" value="price_agency_monthly"/>
+        <env name="STRIPE_PRICE_AGENCY_YEARLY" value="price_agency_yearly"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>
@@ -31,6 +41,7 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="REPORTS_PDF_DRIVER" value="fake"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <env name="PLANS_UPGRADE_URL" value="/billing"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

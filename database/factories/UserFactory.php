@@ -65,7 +65,8 @@ class UserFactory extends Factory
     public function withWorkspace(): static
     {
         return $this->afterCreating(function (User $user): void {
-            Workspace::createFor($user, $user->name."'s Workspace");
+            // No trial: tests choose the plan themselves.
+            Workspace::createFor($user, $user->name."'s Workspace", trial: false);
         });
     }
 }

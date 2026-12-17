@@ -87,7 +87,7 @@ it('lets only one of two requests through when one credit is left', function () 
     $this->actingAs($this->owner)->postJson('/ai/compose', compose([]))
         ->assertStatus(402)
         ->assertJsonPath('credits.remaining', 0)
-        ->assertJsonPath('upgrade_url', '/workspace/settings#plan');
+        ->assertJsonPath('upgrade_url', '/billing');
 });
 
 it('refunds the reservation when the provider fails', function () {
@@ -309,7 +309,7 @@ it('shows credits in the composer, never below zero', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('ai.can_use', false)
             ->where('ai.credits.remaining', 0)
-            ->where('ai.upgrade_url', '/workspace/settings#plan')
+            ->where('ai.upgrade_url', '/billing')
             ->where('ai.message', fn ($m) => str_contains($m, 'scheduled posts keep publishing')));
 
     $this->actingAs($this->owner)->postJson('/ai/compose', compose([]))

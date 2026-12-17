@@ -18,6 +18,7 @@ enum NotificationType: string
     case ReportReady = 'report_ready';
     case ScheduledReport = 'scheduled_report';
     case AgentAlert = 'agent_alert';
+    case Billing = 'billing';
 
     public function label(): string
     {
@@ -32,6 +33,7 @@ enum NotificationType: string
             self::ReportReady => 'A PDF report I asked for is ready',
             self::ScheduledReport => 'Scheduled analytics report',
             self::AgentAlert => 'The AI agent was paused or needs attention',
+            self::Billing => 'Billing: failed payments, trial ending, plan changes',
         };
     }
 
@@ -42,11 +44,13 @@ enum NotificationType: string
 
     /**
      * Shown on the email preferences page. The scheduled report is turned off
-     * per workspace instead (its unsubscribe link, or the admin's recipient list).
+     * per workspace instead (its unsubscribe link, or the admin's recipient
+     * list); billing mail (a failed payment, a plan about to drop) always goes
+     * to the billing owner.
      */
     public function configurable(): bool
     {
-        return $this !== self::ScheduledReport;
+        return $this !== self::ScheduledReport && $this !== self::Billing;
     }
 
     /**

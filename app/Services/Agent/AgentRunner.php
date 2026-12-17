@@ -118,7 +118,7 @@ class AgentRunner
         return match ($reason) {
             null, AgentRun::STOP_MAX_STEPS, AgentRun::STOP_TOKEN_BUDGET => AgentRunStatus::Completed,
             AgentRun::STOP_ANOMALY => AgentRunStatus::Paused,
-            AgentRun::STOP_KILL_SWITCH, AgentRun::STOP_GLOBAL_DISABLE => AgentRunStatus::Cancelled,
+            AgentRun::STOP_KILL_SWITCH, AgentRun::STOP_GLOBAL_DISABLE, AgentRun::STOP_SUSPENDED => AgentRunStatus::Cancelled,
             default => AgentRunStatus::Failed,
         };
     }

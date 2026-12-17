@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Workspace;
+use App\Services\Admin\Impersonation;
 use App\Services\Agent\Drivers\AgentDriverManager;
 use App\Services\Ai\AiWriterManager;
 use App\Services\Billing\BillingGateway;
@@ -42,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Scoped: reset for every request and every queued job.
         $this->app->scoped(CurrentWorkspace::class);
+        $this->app->scoped(Impersonation::class);
 
         // Picks FakeProvider or the live provider per config('social.driver').
         $this->app->singleton(SocialProviderManager::class);

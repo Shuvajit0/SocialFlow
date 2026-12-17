@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int $text_credits_limit
  * @property int $text_credits_used
  * @property int $text_credits_reserved
+ * @property int $text_credits_bonus admin-granted credits for this month (included in the limit)
  * @property int $image_credits_limit
  * @property int $image_credits_used
  * @property int $image_credits_reserved
@@ -35,6 +36,7 @@ class AiCreditBalance extends Model
             'text_credits_limit' => 'integer',
             'text_credits_used' => 'integer',
             'text_credits_reserved' => 'integer',
+            'text_credits_bonus' => 'integer',
             'image_credits_limit' => 'integer',
             'image_credits_used' => 'integer',
             'image_credits_reserved' => 'integer',

@@ -63,6 +63,15 @@ class E2eSeeder extends Seeder
 
     public const SCRAP_WORKSPACE = 'Scrap Workspace';
 
+    /** admin.spec.ts: a super admin (SUPER_ADMIN_EMAILS in .env.e2e) with 2FA. */
+    public const ADMIN_EMAIL = 'admin@example.com';
+
+    /** The admin's TOTP secret (base32), so the spec can compute codes. */
+    public const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+    /** admin.spec.ts: the workspace it finds and gives a plan override. */
+    public const PARTNER_WORKSPACE = 'Comp Partner Studio';
+
     public function run(): void
     {
         E2eGuard::assertSafe();
@@ -165,6 +174,28 @@ class E2eSeeder extends Seeder
 
         $this->seedAnalytics();
         $this->seedPrivacy();
+        $this->seedAdmin();
+    }
+
+    protected function seedAdmin(): void
+    {
+        User::factory()->create([
+            'name' => 'E2E Super Admin',
+            'email' => self::ADMIN_EMAIL,
+            'password' => Hash::make(self::PASSWORD),
+            'timezone' => self::TIMEZONE,
+            'two_factor_secret' => encrypt(self::ADMIN_TOTP_SECRET),
+            'two_factor_recovery_codes' => encrypt(json_encode(['e2e-recovery-code'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $partner = User::factory()->create([
+            'name' => 'E2E Partner',
+            'email' => 'partner@example.com',
+            'password' => Hash::make(self::PASSWORD),
+            'timezone' => self::TIMEZONE,
+        ]);
+        Workspace::createFor($partner, self::PARTNER_WORKSPACE, trial: false);
     }
 
     protected function seedPrivacy(): void

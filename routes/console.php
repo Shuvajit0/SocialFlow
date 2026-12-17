@@ -39,6 +39,7 @@ Schedule::command('brand-examples:refresh')->weeklyOn(1, '04:20')->withoutOverla
 // and ended card-free trials move to the free plan.
 Schedule::command('billing:expire-grace')->hourlyAt(7)->withoutOverlapping()->onOneServer();
 Schedule::command('billing:expire-trials')->hourlyAt(37)->withoutOverlapping()->onOneServer();
+Schedule::command('admin:expire-plan-overrides')->hourlyAt(47)->withoutOverlapping()->onOneServer();
 
 // Privacy (docs/PLAN.md, "Deploy, privacy and data deletion"): expired
 // "download your data" zips.

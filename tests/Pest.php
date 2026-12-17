@@ -9,6 +9,7 @@ use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
 use App\Jobs\ProcessMedia;
 use App\Jobs\PublishToChannel;
+use App\Models\AdminAuditLog;
 use App\Models\AgentRun;
 use App\Models\AiCreditBalance;
 use App\Models\Approval;
@@ -746,4 +747,38 @@ function subscribeVia(Workspace $workspace, string $price, string $id = 'sub_tes
     postStripeEvent(stripeEvent('customer.subscription.created', stripeSubscription($workspace, $price, id: $id)))->assertOk();
 
     return $workspace->fresh();
+}
+
+/*
+|--------------------------------------------------------------------------
+| Super-admin panel helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A super admin: listed in SUPER_ADMIN_EMAILS, verified, 2FA confirmed.
+ */
+function superAdmin(array $attributes = [], bool $twoFactor = true): User
+{
+    $factory = User::factory();
+    $user = ($twoFactor ? $factory->withTwoFactor() : $factory)->create($attributes);
+    config(['admin.emails' => [...(array) config('admin.emails', []), mb_strtolower($user->email)]]);
+
+    return $user;
+}
+
+/**
+ * Start viewing as $target through the panel (as the given admin).
+ */
+function impersonate(User $admin, User $target, string $reason = 'Customer ticket #123'): TestResponse
+{
+    return test()->actingAs($admin)->post(route('admin.users.impersonate', $target), ['reason' => $reason]);
+}
+
+/**
+ * @return Collection<int, AdminAuditLog>
+ */
+function auditRows(?string $action = null): Collection
+{
+    return AdminAuditLog::query()->when($action, fn ($q) => $q->where('action', $action))->orderBy('id')->get();
 }

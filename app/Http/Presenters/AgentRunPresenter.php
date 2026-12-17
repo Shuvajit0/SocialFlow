@@ -107,6 +107,7 @@ class AgentRunPresenter
             AgentRun::STOP_ANOMALY => 'Paused for safety: '.AgentAnomalyDetector::describe((string) (($run->plan ?? [])['anomaly'] ?? '')).' Admins were alerted.',
             AgentRun::STOP_KILL_SWITCH => 'Stopped: the AI agent was paused.',
             AgentRun::STOP_GLOBAL_DISABLE => 'Stopped: Agent mode is turned off for everyone right now.',
+            AgentRun::STOP_SUSPENDED => 'Stopped: this workspace is suspended.',
             AgentRun::STOP_ERROR => 'The run failed. Unused credits were returned.',
             default => null,
         };

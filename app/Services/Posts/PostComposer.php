@@ -11,6 +11,7 @@ use App\Models\Channel;
 use App\Models\Post;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\Admin\WorkspaceSuspension;
 use App\Services\Media\PostMediaAttacher;
 use App\Services\Plans\PlanLimits;
 use App\Support\CurrentWorkspace;
@@ -61,6 +62,11 @@ class PostComposer
                 $post = $this->lockEditable($post);
             }
 
+            // A suspended workspace (super-admin panel) keeps drafts only.
+            if ($action !== PostWorkflow::ACTION_DRAFT) {
+                WorkspaceSuspension::assertActive($this->workspace(), 'action');
+            }
+
             $post->content = $content;
             $post->timezone = $timezone;
 
@@ -108,6 +114,7 @@ class PostComposer
 
             // A draft only moves on the calendar; anything else is scheduled.
             if ($post->status !== PostStatus::Draft) {
+                WorkspaceSuspension::assertActive($post->workspace_id, 'scheduled_at');
                 app(PlanLimits::class)->assertChannelsUnlocked($channels);
             }
 

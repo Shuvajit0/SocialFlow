@@ -57,6 +57,9 @@ class AgentRun extends Model
 
     public const STOP_GLOBAL_DISABLE = 'global_disable';
 
+    /** The workspace was suspended by a super admin. */
+    public const STOP_SUSPENDED = 'suspended';
+
     public const STOP_ERROR = 'error';
 
     protected $guarded = ['id', 'workspace_id'];

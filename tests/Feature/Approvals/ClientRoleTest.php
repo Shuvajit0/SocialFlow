@@ -1,10 +1,14 @@
 <?php
 
+use App\Enums\ApprovalAction;
 use App\Enums\PostStatus;
 use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
+use App\Http\Presenters\PostPresenter;
+use App\Models\Approval;
 use App\Models\PostComment;
 use App\Models\User;
+use App\Support\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -134,4 +138,24 @@ it('hides channels, media and team from the client sidebar data', function () {
             ->where('currentWorkspace.can.viewWorkspaceTools', false)
             ->where('currentWorkspace.can.approvePosts', true)
             ->where('currentWorkspace.can.editContent', false));
+});
+
+it('orders same-second thread entries by numeric id, approvals before comments', function () {
+    $post = postOn([$this->facebook], PostStatus::Draft, now()->addDay());
+
+    // Ids that cross a digit boundary: as strings 'a100000' sorts before 'a99999'.
+    foreach ([100000 => ApprovalAction::Rejected, 99999 => ApprovalAction::Submitted] as $id => $action) {
+        $approval = new Approval(['post_id' => $post->id, 'user_id' => $this->editor->id, 'action' => $action]);
+        $approval->id = $id;
+        $approval->workspace_id = $this->workspace->id;
+        $approval->save();
+    }
+    (new PostComment(['post_id' => $post->id, 'user_id' => $this->editor->id, 'body' => 'Same second']))
+        ->forceFill(['workspace_id' => $this->workspace->id])->save();
+
+    $thread = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => app(PostPresenter::class)->thread($post, WorkspaceRole::Editor));
+
+    expect(collect($thread)->map(fn ($e) => $e['action'] ?? $e['body'])->all())
+        ->toBe(['submitted', 'rejected', 'Same second'])
+        ->and($thread[0])->not->toHaveKeys(['sort', 'rank', 'id']);
 });

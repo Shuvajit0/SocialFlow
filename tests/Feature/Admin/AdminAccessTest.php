@@ -81,14 +81,38 @@ it('honours the IP allowlist', function () {
 });
 
 it('reads SUPER_ADMIN_EMAILS and ADMIN_IP_ALLOWLIST from the environment', function () {
-    putenv('SUPER_ADMIN_EMAILS= A@x.test ,b@x.test,');
-    putenv('ADMIN_IP_ALLOWLIST=10.0.0.0/8, 127.0.0.1');
+    // env() reads $_SERVER / $_ENV before getenv(), and a copied .env.example
+    // puts empty values there, so set (and afterwards restore) all three.
+    $values = [
+        'SUPER_ADMIN_EMAILS' => ' A@x.test ,b@x.test,',
+        'ADMIN_IP_ALLOWLIST' => '10.0.0.0/8, 127.0.0.1',
+    ];
+    $saved = [];
+
+    foreach ($values as $key => $value) {
+        $saved[$key] = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null, getenv($key)];
+        $_SERVER[$key] = $_ENV[$key] = $value;
+        putenv("{$key}={$value}");
+    }
 
     try {
         $config = require config_path('admin.php');
     } finally {
-        putenv('SUPER_ADMIN_EMAILS');
-        putenv('ADMIN_IP_ALLOWLIST');
+        foreach ($saved as $key => [$server, $env, $process]) {
+            if ($server === null) {
+                unset($_SERVER[$key]);
+            } else {
+                $_SERVER[$key] = $server;
+            }
+
+            if ($env === null) {
+                unset($_ENV[$key]);
+            } else {
+                $_ENV[$key] = $env;
+            }
+
+            putenv($process === false ? $key : "{$key}={$process}");
+        }
     }
 
     expect($config['emails'])->toBe(['a@x.test', 'b@x.test'])

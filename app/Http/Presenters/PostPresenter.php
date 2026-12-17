@@ -86,6 +86,8 @@ class PostPresenter
                 'action' => null,
                 'at' => $c->created_at?->toIso8601String(),
                 'sort' => $c->created_at?->getTimestamp() ?? 0,
+                'rank' => 1,
+                'id' => $c->id,
             ]);
 
         $history = $post->approvals()
@@ -100,11 +102,15 @@ class PostPresenter
                 'action' => $a->action->value,
                 'at' => $a->created_at?->toIso8601String(),
                 'sort' => $a->created_at?->getTimestamp() ?? 0,
+                'rank' => 0,
+                'id' => $a->id,
             ]);
 
         return $comments->concat($history)
-            ->sortBy([['sort', 'asc'], ['key', 'asc']])
-            ->map(fn (array $e) => collect($e)->except('sort')->all())
+            // Same second: approvals before comments, then by numeric id (a
+            // string key would put 'a10' before 'a9').
+            ->sortBy([['sort', 'asc'], ['rank', 'asc'], ['id', 'asc']])
+            ->map(fn (array $e) => collect($e)->except(['sort', 'rank', 'id'])->all())
             ->values()
             ->all();
     }

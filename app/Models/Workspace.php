@@ -39,6 +39,11 @@ use Laravel\Cashier\Billable;
  * @property Carbon|null $billing_grace_ends_at
  * @property string|null $billing_unknown_price
  * @property Carbon|null $payment_method_due_at
+ * @property string|null $plan_override admin comp plan (super-admin panel), until plan_override_ends_at
+ * @property Carbon|null $plan_override_ends_at
+ * @property string|null $plan_before_override the hand-set plan to return to when the override ends
+ * @property Carbon|null $suspended_at publishing and the agent stop while set (super-admin panel); data stays
+ * @property string|null $suspended_reason
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -76,6 +81,8 @@ class Workspace extends Model
             'payment_failed_at' => 'datetime',
             'billing_grace_ends_at' => 'datetime',
             'payment_method_due_at' => 'datetime',
+            'plan_override_ends_at' => 'datetime',
+            'suspended_at' => 'datetime',
         ];
     }
 
@@ -151,6 +158,29 @@ class Workspace extends Model
     public function hasMember(User $user): bool
     {
         return $this->users()->whereKey($user->getKey())->exists();
+    }
+
+    /**
+     * Suspended by a super admin: nothing publishes and the agent is off.
+     */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    /**
+     * Read from the database, not a possibly stale model (queue jobs).
+     */
+    public static function suspendedById(int $id): bool
+    {
+        return static::query()->whereKey($id)->whereNotNull('suspended_at')->exists();
+    }
+
+    public function hasActivePlanOverride(): bool
+    {
+        return $this->plan_override !== null
+            && $this->plan_override_ends_at !== null
+            && $this->plan_override_ends_at->isFuture();
     }
 
     public function isBillingOwner(User $user): bool

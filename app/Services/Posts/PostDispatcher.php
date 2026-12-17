@@ -44,6 +44,12 @@ class PostDispatcher
                 return 0;
             }
 
+            // Suspended by a super admin: the post stays scheduled (on
+            // unsuspend, long-overdue ones go back to draft instead).
+            if (Workspace::suspendedById((int) $post->workspace_id)) {
+                return 0;
+            }
+
             // Backstop for the agent kill switch: pausing sends agent posts back
             // to approval, but never let one out while the agent is off.
             if ($post->source === PostSource::Agent && $this->agentKillSwitch->isDisabled($post->workspace_id)) {

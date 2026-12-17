@@ -28,6 +28,12 @@ use Stripe\Subscription as StripeSubscription;
  *  3. The card-free trial is running (trial_ends_at in the future): its plan.
  *  4. Otherwise free.
  *
+ * Before all of these, a super admin's plan override (workspaces.plan_override,
+ * "comp Pro until a date") wins while plan_override_ends_at is in the future.
+ * When it ends (`admin:expire-plan-overrides`), the plan is recomputed as
+ * above; a plan that was set by hand before the override
+ * (plan_before_override) takes the place of "otherwise free".
+ *
  * Downgrades keep all data; PlanLimits only stops new work beyond the limits.
  *
  * Only billing events (webhooks, the grace / trial commands) call this, so a
@@ -221,10 +227,74 @@ class BillingSync
     }
 
     /**
+     * A super admin's comp plan until $endsAt (super-admin panel). The plan
+     * applies at once; if the current plan was set by hand (no subscription
+     * or trial behind it), it is kept to return to when the override ends.
+     */
+    public function overridePlan(Workspace $workspace, string $plan, \DateTimeInterface $endsAt): string
+    {
+        DB::transaction(function () use ($workspace, $plan, $endsAt): void {
+            $workspace = $this->lock($workspace);
+
+            if (! $workspace->hasActivePlanOverride()) {
+                [$billingPlan] = $this->resolve($workspace, $this->subscription($workspace), ignoreOverride: true, handSetFallback: false);
+                $workspace->plan_before_override = $billingPlan === self::FREE && $workspace->plan !== self::FREE ? $workspace->plan : null;
+            }
+
+            $workspace->plan_override = $plan;
+            $workspace->plan_override_ends_at = $endsAt;
+            $workspace->save();
+        });
+
+        return $this->apply($workspace);
+    }
+
+    /**
+     * End the override now: back to the billing plan (or the hand-set one).
+     */
+    public function endOverride(Workspace $workspace): string
+    {
+        Workspace::query()->whereKey($workspace->id)->update([
+            'plan_override' => null,
+            'plan_override_ends_at' => null,
+        ]);
+
+        $plan = $this->apply($workspace);
+
+        Workspace::query()->whereKey($workspace->id)->update(['plan_before_override' => null]);
+
+        return $plan;
+    }
+
+    /**
+     * Overrides whose end date has passed. Returns how many ended.
+     */
+    public function expireOverrides(): int
+    {
+        $count = 0;
+
+        Workspace::query()
+            ->whereNotNull('plan_override')
+            ->where(fn ($q) => $q->whereNull('plan_override_ends_at')->orWhere('plan_override_ends_at', '<=', now()))
+            ->orderBy('id')
+            ->each(function (Workspace $workspace) use (&$count): void {
+                $this->endOverride($workspace);
+                Log::info('billing.plan_override_ended', ['workspace_id' => $workspace->id]);
+                $count++;
+            });
+
+        return $count;
+    }
+
+    /**
      * @return array{0: string, 1: string|null} [plan, unknown price id]
      */
-    protected function resolve(Workspace $workspace, ?Subscription $subscription): array
+    protected function resolve(Workspace $workspace, ?Subscription $subscription, bool $ignoreOverride = false, bool $handSetFallback = true): array
     {
+        if (! $ignoreOverride && $workspace->hasActivePlanOverride() && array_key_exists((string) $workspace->plan_override, (array) config('plans.plans', []))) {
+            return [(string) $workspace->plan_override, null];
+        }
+
         if ($subscription !== null && ! $subscription->ended()) {
             $failed = $workspace->payment_failed_at !== null;
             $inGrace = $workspace->billing_grace_ends_at !== null && $workspace->billing_grace_ends_at->isFuture();
@@ -240,6 +310,12 @@ class BillingSync
 
         if ($workspace->trial_ends_at !== null && $workspace->trial_ends_at->isFuture()) {
             return [(string) config('billing.trial.plan', self::FREE), null];
+        }
+
+        // A plan set by hand before a super admin's override ended.
+        if ($handSetFallback && $workspace->plan_before_override !== null && $workspace->plan_override === null
+            && array_key_exists($workspace->plan_before_override, (array) config('plans.plans', []))) {
+            return [$workspace->plan_before_override, null];
         }
 
         return [self::FREE, null];

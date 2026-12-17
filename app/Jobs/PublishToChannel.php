@@ -2,12 +2,15 @@
 
 namespace App\Jobs;
 
+use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Events\ChannelNeedsReconnect;
 use App\Events\PostTargetNeedsAttention;
 use App\Models\Channel;
 use App\Models\Media;
+use App\Models\Post;
 use App\Models\PostTarget;
+use App\Models\Workspace;
 use App\Services\Media\Exceptions\MediaNotReadyException;
 use App\Services\Media\Exceptions\MediaProcessingException;
 use App\Services\Plans\ChannelLockDigest;
@@ -24,6 +27,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -85,6 +89,15 @@ class PublishToChannel implements ShouldQueue
                 $target->forceFill(['status' => PostTargetStatus::Published, 'locked_at' => null])->save();
             }
             $target->post->refreshPublishStatus();
+
+            return;
+        }
+
+        // Queued before a super admin suspended the workspace: put the target
+        // back (no API call) so it publishes after unsuspend, or goes back to
+        // draft if it is long overdue by then (WorkspaceSuspension).
+        if (Workspace::suspendedById((int) $target->workspace_id)) {
+            $this->holdForSuspension($target);
 
             return;
         }
@@ -201,6 +214,22 @@ class PublishToChannel implements ShouldQueue
      * Atomic claim: succeeds only for an unclaimed (or stale) row whose API
      * call has never started.
      */
+    protected function holdForSuspension(PostTarget $target): void
+    {
+        DB::transaction(function () use ($target): void {
+            $held = PostTarget::acrossWorkspaces()
+                ->whereKey($target->id)
+                ->whereIn('status', [PostTargetStatus::Queued->value, PostTargetStatus::Pending->value])
+                ->whereNull('publish_started_at')
+                ->update(['status' => PostTargetStatus::Pending->value, 'locked_at' => null, 'job_uuid' => null, 'updated_at' => now()]);
+
+            if ($held === 1) {
+                Post::acrossWorkspaces()->whereKey($target->post_id)->where('status', PostStatus::Publishing)
+                    ->update(['status' => PostStatus::Scheduled->value, 'updated_at' => now()]);
+            }
+        });
+    }
+
     protected function claim(PostTarget $target): bool
     {
         $staleBefore = now()->subMinutes((int) config('social.publish.lock_timeout_minutes', 10));

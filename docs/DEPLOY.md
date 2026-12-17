@@ -173,6 +173,8 @@ groups:
 | `META_APP_SECRET` | Meta app → Settings → Basic → App secret |
 | `SENTRY_LARAVEL_DSN`, `SENTRY_ENVIRONMENT` | From Sentry (step 11), `staging` |
 | `HORIZON_ADMIN_EMAILS` | Who may open `/horizon` (step 6), comma separated |
+| `SUPER_ADMIN_EMAILS` | Who may open the `/admin` panel (step 6), comma separated; 2FA required |
+| `ADMIN_IP_ALLOWLIST` | Optional: IPs / CIDRs allowed to open `/admin` (empty = any) |
 
 After changing the environment, deploy again (the deploy script runs
 `php artisan optimize`, which caches the config).
@@ -219,6 +221,27 @@ Each person must be signed in to SocialFlow with that email, and the email
 must be verified. Empty or unset means nobody can open it. After changing
 the variable, deploy again (or run `php artisan config:cache`) so the cached
 config picks it up.
+
+### Super-admin panel access
+
+The internal panel is at `/admin` (docs/PLAN.md, "Super-admin panel"). It
+opens only for the emails in **`SUPER_ADMIN_EMAILS`** (comma separated,
+case-insensitive) whose account is verified **and has two-factor
+authentication confirmed** (Settings → Security). Optionally restrict it
+to office / VPN addresses:
+
+```dotenv
+SUPER_ADMIN_EMAILS=ops@example.com
+ADMIN_IP_ALLOWLIST=203.0.113.0/24,198.51.100.7
+```
+
+Everyone else, guests included, gets a plain 404. Behind a load balancer,
+`TRUSTED_PROXIES` must be right or every request looks like it comes from
+the proxy. Run `php artisan config:cache` after a change. The scheduler
+runs `admin:expire-plan-overrides` hourly.
+
+With Redis sessions, suspending a user can't delete their sessions up
+front; they are logged out on their next request instead.
 
 ## 7. Scheduler
 

@@ -11,6 +11,7 @@ use App\Models\Approval;
 use App\Models\Channel;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Admin\WorkspaceSuspension;
 use App\Services\Agent\AgentKillSwitch;
 use App\Services\Plans\PlanLimits;
 use App\Services\Posts\Exceptions\StalePostVersion;
@@ -58,6 +59,9 @@ class PostApprovals
                     'post' => $this->agentKillSwitch->message($reason).' Its drafts can be approved once it is resumed.',
                 ]);
             }
+
+            // A suspended workspace (super-admin panel): nothing gets approved.
+            WorkspaceSuspension::assertActive($post->workspace_id);
 
             // A locked channel takes no new posts; the draft stays pending.
             $this->plans->assertChannelsUnlocked(

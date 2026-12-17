@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\Workspace;
+use App\Services\Admin\Impersonation;
 use App\Services\Notifications\NotificationSummary;
 use App\Support\CurrentWorkspace;
 use Illuminate\Http\Request;
@@ -91,6 +92,23 @@ class HandleInertiaRequests extends Middleware
                 'pollSeconds' => max(1, (int) config('notifications.poll_seconds', 60)),
                 'realtime' => config('broadcasting.default') === 'reverb',
             ],
+            // "Viewing as X" banner (super-admin impersonation); null otherwise.
+            'impersonation' => function () use ($request) {
+                $impersonation = app(Impersonation::class);
+
+                if (! $request->hasSession() || ! $impersonation->active() || $request->user() === null) {
+                    return null;
+                }
+
+                return [
+                    'name' => $request->user()->name,
+                    'email' => $request->user()->email,
+                    'endsAt' => $impersonation->endsAt()?->toIso8601String(),
+                    'writeMode' => $impersonation->writeMode(),
+                ];
+            },
+            // A super admin suspended the current workspace: a banner, no publishing.
+            'workspaceSuspended' => fn () => (bool) app(CurrentWorkspace::class)->get()?->isSuspended(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

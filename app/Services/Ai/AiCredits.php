@@ -63,6 +63,9 @@ class AiCredits
             ->whereDate('period_start', $period)
             ->firstOrFail();
 
+        // Admin-granted bonus credits (super-admin panel) count for this month only.
+        $text += (int) $balance->text_credits_bonus;
+
         if ($balance->text_credits_limit !== $text || $balance->image_credits_limit !== $image) {
             DB::table('ai_credit_balances')->where('id', $balance->id)->update([
                 'text_credits_limit' => $text,
@@ -73,6 +76,22 @@ class AiCredits
         }
 
         return $balance;
+    }
+
+    /**
+     * Bonus text credits for this month (super-admin panel); they raise the
+     * limit at once and end with the month.
+     */
+    public function grantBonus(Workspace $workspace, int $credits): AiCreditBalance
+    {
+        $balance = $this->balanceFor($workspace);
+
+        DB::table('ai_credit_balances')->where('id', $balance->id)->update([
+            'text_credits_bonus' => DB::raw('text_credits_bonus + '.max(0, $credits)),
+            'updated_at' => CarbonImmutable::now(),
+        ]);
+
+        return $this->balanceFor($workspace);
     }
 
     public function remaining(AiCreditBalance $balance, string $type = AiCreditLedgerEntry::TYPE_TEXT): int

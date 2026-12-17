@@ -1,14 +1,18 @@
 <?php
 
 use App\Http\Controllers\Ops\HealthController;
+use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\EnsureUserNotSuspended;
 use App\Http\Middleware\EnsureWorkspaceTools;
 use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\HandleAppearance;
+use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetCurrentWorkspace;
 use App\Http\Middleware\StagingGuard;
 use App\Http\Middleware\VerifyStripeSignature;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // Health check (docs/DEPLOY.md): no session, cookies or CSRF, so
             // it works while Redis-backed sessions are down and says "fail".
             Route::get('up', HealthController::class)->name('health');
+
+            // The super-admin panel (SocialFlow team only): own prefix and
+            // layout, outside the workspace middleware.
+            Route::middleware('web')->group(base_path('routes/admin.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -43,6 +51,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleAppearance::class,
+            EnsureUserNotSuspended::class,
+            HandleImpersonation::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
@@ -51,7 +61,19 @@ return Application::configure(basePath: dirname(__DIR__))
             'workspace' => SetCurrentWorkspace::class,
             'workspace.tools' => EnsureWorkspaceTools::class,
             'stripe.signature' => VerifyStripeSignature::class,
+            'super-admin' => EnsureSuperAdmin::class,
         ]);
+
+        // Impersonation and suspension checks run before throttling, auth and
+        // bindings, so a blocked request never counts against a rate limit.
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: EnsureUserNotSuspended::class,
+        );
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: HandleImpersonation::class,
+        );
 
         // The tenant must be known before route model binding, so bound
         // workspace-scoped models (posts, media) resolve in the right workspace.

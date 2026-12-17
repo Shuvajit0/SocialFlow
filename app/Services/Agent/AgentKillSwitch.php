@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  * The agent's kill switches (docs/PLAN.md, "Kill switch ar hard limit"):
  *
  * - AGENT_GLOBAL_DISABLE (config agent.global_disable) for the whole system;
- * - the workspace's `agent_paused` toggle (owner / admin, one click).
+ * - the workspace's `agent_paused` toggle (owner / admin, one click);
+ * - a super admin's workspace suspension (workspaces.suspended_at).
  *
  * While either is on: no new runs, running runs stop at their next tool call,
  * agent posts can't be approved and the dispatcher skips them. Pausing a
@@ -46,10 +47,14 @@ class AgentKillSwitch
         }
 
         $id = $workspace instanceof Workspace ? $workspace->id : $workspace;
+        $row = DB::table('workspaces')->where('id', $id)->first(['agent_paused', 'suspended_at']);
 
-        return (bool) DB::table('workspaces')->where('id', $id)->value('agent_paused')
-            ? AgentRun::STOP_KILL_SWITCH
-            : null;
+        return match (true) {
+            $row === null => null,
+            $row->suspended_at !== null => AgentRun::STOP_SUSPENDED,
+            (bool) $row->agent_paused => AgentRun::STOP_KILL_SWITCH,
+            default => null,
+        };
     }
 
     public function isDisabled(Workspace|int $workspace): bool
@@ -59,9 +64,11 @@ class AgentKillSwitch
 
     public function message(?string $reason): string
     {
-        return $reason === AgentRun::STOP_GLOBAL_DISABLE
-            ? 'Agent mode is temporarily turned off for everyone.'
-            : 'The AI agent is paused for this workspace.';
+        return match ($reason) {
+            AgentRun::STOP_GLOBAL_DISABLE => 'Agent mode is temporarily turned off for everyone.',
+            AgentRun::STOP_SUSPENDED => 'This workspace is suspended. Contact support.',
+            default => 'The AI agent is paused for this workspace.',
+        };
     }
 
     /**

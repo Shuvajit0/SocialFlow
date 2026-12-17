@@ -1,3 +1,4 @@
+import type { ImpersonationState } from '@/types/admin';
 import type { Auth, CurrentWorkspace, WorkspaceSummary } from '@/types/auth';
 import type { SharedNotifications } from '@/types/notifications';
 
@@ -19,6 +20,10 @@ declare module '@inertiajs/core' {
             pendingApprovals: number | null;
             /** The bell's initial state; null for guests. */
             notifications: SharedNotifications | null;
+            /** A super admin is viewing the app as this user (red banner). */
+            impersonation: ImpersonationState | null;
+            /** The current workspace was suspended by SocialFlow. */
+            workspaceSuspended: boolean;
             [key: string]: unknown;
         };
     }

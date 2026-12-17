@@ -205,7 +205,7 @@ class PostInsights
 
         $reached = $rows->filter(fn (array $r) => $r['reach'] > 0);
         $averageReach = $reached->isEmpty() ? 0.0 : $reached->sum('reach') / $reached->count();
-        $prior = max(0, (int) config('analytics.insights.prior_posts', 5));
+        $prior = max(0, (int) config('analytics.insights.prior_posts', 15));
         $minPosts = $this->bestMinPosts();
 
         return $rows

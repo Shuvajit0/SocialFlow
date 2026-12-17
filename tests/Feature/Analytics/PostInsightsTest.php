@@ -172,55 +172,67 @@ it('returns every content type even without posts', function () {
 });
 
 /**
- * Cell A: 3 posts at 9% (Tuesday 19:00 Dhaka). Cell B: 20 posts at 5%
- * (Thursday 20:00). Plus 10 large, weak posts (1%) in ten different hours,
- * so the overall rate is low and the average reach high.
+ * A realistic mix, every post with 1,000 reach (so the average reach is the
+ * same everywhere) and an overall rate of 4%:
+ * - cell A: 5 posts at 7% (Tuesday 19:00 Dhaka),
+ * - cell B: 20 posts at 5.5% (Thursday 20:00),
+ * - 30 posts at 2.5% in ten other hours, 3 each (never a best time).
+ * Overall: (350 + 1,100 + 750) / 55,000 = 4%.
  */
 function shrinkageData(Channel $channel): void
 {
     $tuesday = CarbonImmutable::parse('2026-12-15 13:00', 'UTC'); // Tue 19:00 Dhaka
     $thursday = CarbonImmutable::parse('2026-12-17 14:00', 'UTC'); // Thu 20:00 Dhaka
 
-    foreach (range(0, 2) as $w) {
-        insightPost($channel, $tuesday->addWeeks($w)->toDateTimeString(), ['reach' => 1000, 'likes' => 90]);
+    foreach (range(0, 4) as $w) {
+        insightPost($channel, $tuesday->addWeeks($w)->toDateTimeString(), ['reach' => 1000, 'likes' => 70]);
     }
 
     foreach (range(0, 9) as $w) {
         foreach ([0, 5] as $minute) {
-            insightPost($channel, $thursday->addWeeks($w)->addMinutes($minute)->toDateTimeString(), ['reach' => 1000, 'likes' => 50]);
+            insightPost($channel, $thursday->addWeeks($w)->addMinutes($minute)->toDateTimeString(), ['reach' => 1000, 'likes' => 55]);
         }
     }
 
+    // Monday 06:00–15:00 Dhaka, three weeks each.
     foreach (range(0, 9) as $h) {
-        insightPost($channel, CarbonImmutable::parse('2027-01-04 00:00', 'UTC')->addHours($h)->toDateTimeString(), ['reach' => 20_000, 'likes' => 200]);
+        foreach (range(0, 2) as $w) {
+            insightPost($channel, CarbonImmutable::parse('2027-01-04 00:00', 'UTC')->addHours($h)->addWeeks($w)->toDateTimeString(), ['reach' => 1000, 'likes' => 25]);
+        }
     }
 }
 
-it('ranks best times by the shrunk rate: 20 posts at 5% beat 3 lucky posts at 9%', function () {
-    config(['analytics.insights.best_min_posts' => 3]);
+it('ranks best times with k = 15 by default: 20 posts at 5.5% beat 5 posts at 7%', function () {
     shrinkageData($this->facebook);
 
-    $best = insights($this->workspace)['best_times'];
+    $i = insights($this->workspace);
+    $best = $i['best_times'];
 
-    expect($best)->toHaveCount(2)
+    expect(config('analytics.insights.prior_posts'))->toBe(15)
+        ->and($i['engagement_rate'])->toEqualWithDelta(0.04, 1e-9)
+        ->and($best)->toHaveCount(2)
         ->and([$best[0]['day'], $best[0]['hour'], $best[0]['posts']])->toBe([4, 20, 20])
-        ->and([$best[1]['day'], $best[1]['hour'], $best[1]['posts']])->toBe([2, 19, 3])
-        // The raw rate is still shown; only the order uses the score.
-        ->and($best[1]['engagement_rate'])->toEqualWithDelta(0.09, 1e-9)
-        ->and($best[0]['engagement_rate'])->toEqualWithDelta(0.05, 1e-9)
-        ->and($best[0]['score'])->toBeGreaterThan($best[1]['score'])
+        ->and([$best[1]['day'], $best[1]['hour'], $best[1]['posts']])->toBe([2, 19, 5])
+        // (1,100 + 15 × 0.04 × 1,000) / (20,000 + 15,000) vs (350 + 600) / (5,000 + 15,000).
+        ->and($best[0]['score'])->toEqualWithDelta(1700 / 35_000, 1e-9)
+        ->and($best[1]['score'])->toEqualWithDelta(950 / 20_000, 1e-9)
+        // The raw rates are still shown; only the order uses the score.
+        ->and($best[0]['engagement_rate'])->toEqualWithDelta(0.055, 1e-9)
+        ->and($best[1]['engagement_rate'])->toEqualWithDelta(0.07, 1e-9)
         ->and($best[0]['label'])->toBe('Thursday 8 PM');
 });
 
-it('ranks by the raw rate when prior_posts is 0', function () {
-    config(['analytics.insights.best_min_posts' => 3, 'analytics.insights.prior_posts' => 0]);
+it('ranks the 5-post cell first with k = 5', function () {
+    config(['analytics.insights.prior_posts' => 5]);
     shrinkageData($this->facebook);
 
     $best = insights($this->workspace)['best_times'];
 
-    expect([$best[0]['day'], $best[0]['hour']])->toBe([2, 19])
-        ->and($best[0]['score'])->toEqualWithDelta(0.09, 1e-9)
-        ->and([$best[1]['day'], $best[1]['hour']])->toBe([4, 20]);
+    expect([$best[0]['day'], $best[0]['hour'], $best[0]['posts']])->toBe([2, 19, 5])
+        ->and([$best[1]['day'], $best[1]['hour'], $best[1]['posts']])->toBe([4, 20, 20])
+        // (350 + 200) / 10,000 vs (1,100 + 200) / 25,000.
+        ->and($best[0]['score'])->toEqualWithDelta(0.055, 1e-9)
+        ->and($best[1]['score'])->toEqualWithDelta(0.052, 1e-9);
 });
 
 it('colours a 4-post cell but only lists cells with best_min_posts (5) as best times', function () {

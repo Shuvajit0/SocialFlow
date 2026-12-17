@@ -1,0 +1,38 @@
+# Gotenberg 8 for PDF reports (REPORTS_PDF_DRIVER=gotenberg,
+# GOTENBERG_URL=http://127.0.0.1:3000). See docs/DEPLOY.md, "Gotenberg".
+#
+#   sudo mkdir -p /opt/gotenberg && sudo cp docker-compose.yml /opt/gotenberg/
+#   cd /opt/gotenberg && sudo docker compose up -d
+#
+# Private: published on 127.0.0.1 only (never 0.0.0.0), so only this server's
+# workers reach it. With a separate worker server, use a private network IP
+# plus a firewall rule allowing only the worker(s).
+services:
+    gotenberg:
+        image: gotenberg/gotenberg:8
+        restart: unless-stopped
+        ports:
+            - '127.0.0.1:3000:3000'
+        mem_limit: 1g
+        read_only: false
+        security_opt:
+            - no-new-privileges:true
+        command:
+            - gotenberg
+            - --api-timeout=60s
+            # Report HTML has no scripts; never run any.
+            - --chromium-disable-javascript=true
+            # Only the uploaded index.html and inlined data: URIs (fonts, SVG);
+            # every network and other file URL is refused.
+            - --chromium-allow-list=^(data:|file:///tmp/.*index\.html$)
+            - --chromium-deny-list=^(file|https?|ftp|wss?):
+            # Nothing here needs LibreOffice, webhooks or Prometheus.
+            - --libreoffice-disable-routes=true
+            - --webhook-disable=true
+            - --prometheus-disable-collect=true
+            - --log-level=warn
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+            interval: 30s
+            timeout: 5s
+            retries: 3

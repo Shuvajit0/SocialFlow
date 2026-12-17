@@ -169,7 +169,8 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Default on for production / staging (https only; docs/DEPLOY.md).
+    'secure' => env('SESSION_SECURE_COOKIE', in_array(env('APP_ENV'), ['production', 'staging'], true) ?: null),
 
     /*
     |--------------------------------------------------------------------------

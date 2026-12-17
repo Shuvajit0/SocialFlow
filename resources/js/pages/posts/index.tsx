@@ -25,6 +25,7 @@ type PostRow = {
         channel_id: number;
         provider: string;
         name: string;
+        avatar_url: string | null;
         status: TargetStatus;
         error: string | null;
         url: string | null;
@@ -233,6 +234,7 @@ export default function Posts({
                                             >
                                                 <ChannelAvatar
                                                     name={t.name}
+                                                    src={t.avatar_url}
                                                     provider={t.provider}
                                                     size="sm"
                                                     className="size-5 text-[8px]"

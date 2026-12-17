@@ -14,6 +14,7 @@ type BillingState = {
     subscribed_plan: string | null;
     trial_ends_at: string | null;
     grace_ends_at: string | null;
+    payment_method_due_at: string | null;
     ends_at: string | null;
     has_subscription: boolean;
     has_customer: boolean;
@@ -312,6 +313,20 @@ export default function BillingIndex({
                         {formatDate(billing.grace_ends_at)} to keep the{' '}
                         <span className="capitalize">{billing.plan}</span> plan;
                         after that the workspace moves to Free.
+                    </p>
+                )}
+
+                {billing.payment_method_due_at && (
+                    <p
+                        className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                        role="alert"
+                        data-testid="billing-payment-method-due"
+                    >
+                        You are now the billing owner. Add your payment method
+                        in the payment portal before{' '}
+                        {formatDate(billing.payment_method_due_at)}, when the
+                        subscription renews; without one the renewal fails and
+                        the workspace moves to Free after the grace period.
                     </p>
                 )}
 

@@ -28,7 +28,7 @@ class ChannelSettingsController extends Controller
         $existing = $slots->map(fn (TimeSlot $s) => $s->day_of_week.' '.$s->time)->all();
 
         return Inertia::render('channels/settings', [
-            'channel' => $channel->only(['id', 'provider', 'name', 'avatar', 'status']),
+            'channel' => [...$channel->only(['id', 'provider', 'name', 'status']), 'avatar_url' => $channel->avatarUrl()],
             'slots' => $slots,
             'days' => TimeSlot::DAYS,
             'timezone' => $timezone,

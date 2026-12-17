@@ -22,8 +22,10 @@ use Illuminate\Support\Carbon;
  * @property int $workspace_id
  * @property SocialProvider $provider
  * @property string $external_id
+ * @property string|null $provider_user_id
  * @property string $name
- * @property string|null $avatar
+ * @property string|null $avatar_source_url
+ * @property string|null $avatar_path
  * @property string $access_token
  * @property string|null $refresh_token
  * @property Carbon|null $token_expires_at
@@ -32,8 +34,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['provider', 'external_id', 'name', 'avatar', 'access_token', 'refresh_token', 'token_expires_at', 'status'])]
-#[Hidden(['access_token', 'refresh_token'])]
+#[Fillable(['provider', 'external_id', 'provider_user_id', 'name', 'avatar_source_url', 'access_token', 'refresh_token', 'token_expires_at', 'status'])]
+#[Hidden(['access_token', 'refresh_token', 'avatar_source_url', 'avatar_path', 'provider_user_id'])]
 class Channel extends Model
 {
     use BelongsToWorkspace;
@@ -98,6 +100,17 @@ class Channel extends Model
     public function isLockedByPlan(): bool
     {
         return app(PlanLimits::class)->isChannelLocked($this);
+    }
+
+    /**
+     * Our stored copy of the avatar (GET /channels/{channel}/avatar), or null:
+     * the UI then shows the channel's initials.
+     */
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path === null
+            ? null
+            : route('channels.avatar', ['channel' => $this->id, 'v' => substr(md5($this->avatar_path), 0, 8)], absolute: false);
     }
 
     public function isActive(): bool

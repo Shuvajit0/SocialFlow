@@ -13,5 +13,8 @@ final readonly class ConnectedAccount
         public string $accessToken,
         public ?string $refreshToken,
         public ?CarbonImmutable $expiresAt,
+        // The platform user who authorized (e.g. the Facebook user behind a
+        // Page): Meta's data deletion callback looks channels up by it.
+        public ?string $providerUserId = null,
     ) {}
 }

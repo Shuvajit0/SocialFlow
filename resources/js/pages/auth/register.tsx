@@ -103,6 +103,15 @@ export default function Register({ passwordRules, email }: Props) {
                             </Button>
                         </div>
 
+                        <p className="text-center text-xs text-muted-foreground">
+                            By creating an account you agree to the{' '}
+                            <TextLink href="/terms">
+                                Terms of Service
+                            </TextLink>{' '}
+                            and the{' '}
+                            <TextLink href="/privacy">Privacy Policy</TextLink>.
+                        </p>
+
                         <div className="text-center text-sm text-muted-foreground">
                             Already have an account?{' '}
                             <TextLink href={login()} tabIndex={6}>

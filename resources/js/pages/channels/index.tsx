@@ -10,7 +10,7 @@ type Channel = {
     id: number;
     provider: string;
     name: string;
-    avatar: string | null;
+    avatar_url: string | null;
     status: 'active' | 'needs_reconnect' | 'disconnected';
     token_expires_at: string | null;
     locked: boolean;

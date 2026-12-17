@@ -8,6 +8,8 @@ use App\Services\Ai\AiWriterManager;
 use App\Services\Billing\BillingGateway;
 use App\Services\Billing\FakeBillingGateway;
 use App\Services\Billing\StripeBillingGateway;
+use App\Services\Net\DnsHostResolver;
+use App\Services\Net\HostResolver;
 use App\Services\Reports\Pdf\ChromePdfRenderer;
 use App\Services\Reports\Pdf\FakePdfRenderer;
 use App\Services\Reports\Pdf\GotenbergPdfRenderer;
@@ -18,10 +20,13 @@ use App\Services\Social\SocialProviderManager;
 use App\Support\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Intervention\Image\ImageManager;
@@ -49,6 +54,9 @@ class AppServiceProvider extends ServiceProvider
         // Media processing (ProcessMedia): GD driver, bound by interface so tests can mock it.
         $this->app->bind(ImageManagerInterface::class, fn () => ImageManager::gd());
 
+        // DNS for outgoing fetches of third-party URLs (AvatarFetcher).
+        $this->app->bind(HostResolver::class, DnsHostResolver::class);
+
         // PDF reports: config('reports.pdf.driver') = chrome | gotenberg | fake.
         $this->app->singleton(ReportFonts::class);
         $this->app->bind(PdfRenderer::class, fn () => match (config('reports.pdf.driver')) {
@@ -74,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureHardening();
 
         // The workspace is the Stripe customer; Stripe Tax on Checkout.
         Cashier::useCustomerModel(Workspace::class);
@@ -91,6 +100,28 @@ class AppServiceProvider extends ServiceProvider
         // Starting agent runs: a few per minute per user and workspace.
         RateLimiter::for('agent', fn (Request $request) => Limit::perMinute(5)
             ->by('agent:'.$request->user()?->id.':'.$request->user()?->current_workspace_id));
+    }
+
+    /**
+     * Production hardening (docs/DEPLOY.md, "Security"; config/security.php).
+     */
+    protected function configureHardening(): void
+    {
+        $proxies = config('security.trusted_proxies');
+
+        if (filled($proxies)) {
+            TrustProxies::at($proxies === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', (string) $proxies)))));
+        }
+
+        if (config('security.force_https')) {
+            URL::forceHttps();
+        }
+
+        // A debug page leaks env values and stack traces: never on a deployed
+        // server. app:doctor fails on it too.
+        if (app()->environment(['production', 'staging']) && config('app.debug') && ! app()->runningUnitTests()) {
+            Log::critical('APP_DEBUG is true on a deployed environment; set APP_DEBUG=false.');
+        }
     }
 
     /**

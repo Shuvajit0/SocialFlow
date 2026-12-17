@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\ReportStatus;
+use App\Jobs\Concerns\RunsLong;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\Workspace;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SendScheduledReport implements ShouldQueue
 {
-    use Dispatchable, Queueable;
+    use Dispatchable, Queueable, RunsLong;
 
     public int $tries = 3;
 
@@ -33,6 +34,7 @@ class SendScheduledReport implements ShouldQueue
     public function __construct(public int $reportId)
     {
         $this->onQueue(config('reports.queue', 'reports'));
+        $this->onLongConnection();
     }
 
     public function handle(CurrentWorkspace $current, AnalyticsDashboard $dashboard): void

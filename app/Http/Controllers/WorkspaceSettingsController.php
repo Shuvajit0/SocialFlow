@@ -46,6 +46,17 @@ class WorkspaceSettingsController extends Controller
         $ownerTimezone = $workspace->owner?->timezone ?: 'UTC';
 
         return Inertia::render('workspace-settings/index', [
+            // Transfer / delete: the billing owner only (WorkspacePolicy::deleteWorkspace).
+            'danger' => $workspace->isBillingOwner($request->user()) ? [
+                'name' => $workspace->name,
+                'candidates' => $workspace->users()
+                    ->wherePivotIn('role', [WorkspaceRole::Owner->value, WorkspaceRole::Admin->value])
+                    ->where('users.id', '!=', $workspace->owner_id)
+                    ->orderBy('name')
+                    ->get(['users.id', 'users.name', 'users.email'])
+                    ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role' => $u->pivot->role->value])
+                    ->values(),
+            ] : null,
             'approval' => ApprovalSettings::fromWorkspace($workspace)->toArray(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'provider', 'name']),
             'brand' => (BrandProfile::query()->first() ?? new BrandProfile)->toFormArray(),

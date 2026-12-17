@@ -6,6 +6,7 @@ import {
     Twitter,
     Youtube,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -50,20 +51,26 @@ export function initials(name: string): string {
 }
 
 /**
- * Fake avatar: the channel's initials on the platform colour, with a small
- * platform badge.
+ * The channel's avatar (our stored copy, same origin) with a small platform
+ * badge; the channel's initials on the platform colour when there is none or
+ * it fails to load.
  */
 export function ChannelAvatar({
     name,
     provider,
+    src,
     size = 'md',
     className,
 }: {
     name: string;
     provider: string;
+    src?: string | null;
     size?: 'sm' | 'md';
     className?: string;
 }) {
+    const [failed, setFailed] = useState(false);
+    const showImage = !!src && !failed;
+
     return (
         <span
             className={cn(
@@ -74,7 +81,17 @@ export function ChannelAvatar({
             )}
             title={name}
         >
-            {initials(name)}
+            {showImage ? (
+                <img
+                    src={src}
+                    alt=""
+                    className="size-full rounded-full object-cover"
+                    loading="lazy"
+                    onError={() => setFailed(true)}
+                />
+            ) : (
+                initials(name)
+            )}
             <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-background text-foreground ring-1 ring-border">
                 <PlatformIcon provider={provider} className="size-2.5" />
             </span>

@@ -74,10 +74,12 @@ class FakeProvider implements SocialProvider
         return new ConnectedAccount(
             externalId: $externalId,
             name: $name.' ('.$this->platform->name.')',
-            avatar: null,
+            // Empty by default (initials); tests point it at an Http::fake URL.
+            avatar: config('social.fake.avatar_url'),
             accessToken: 'fake_access_'.Str::random(40),
             refreshToken: 'fake_refresh_'.Str::random(40),
             expiresAt: $this->tokenExpiry(),
+            providerUserId: is_string($params['provider_user_id'] ?? null) ? $params['provider_user_id'] : 'fake-user',
         );
     }
 

@@ -35,6 +35,8 @@ return [
         // Fake engagement follows this audience's local time (evenings best),
         // and metrics:backfill-fake picks publish hours in it.
         'audience_timezone' => env('SOCIAL_FAKE_AUDIENCE_TIMEZONE', 'Asia/Dhaka'),
+        // Avatar URL the fake platform returns on connect (null: initials).
+        'avatar_url' => env('SOCIAL_FAKE_AVATAR_URL'),
     ],
 
     'publish' => [

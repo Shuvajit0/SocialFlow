@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\DataExportController;
 use App\Http\Controllers\Settings\NotificationPreferenceController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -14,7 +15,14 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->middleware('throttle:6,1')->name('profile.destroy');
+
+    // "Download your data": queued zip, signed link by bell and email.
+    Route::post('settings/data-export', [DataExportController::class, 'store'])->middleware('throttle:3,60')->name('data-export.store');
+    Route::get('settings/data-export/{export}/download', [DataExportController::class, 'download'])
+        ->middleware('signed:relative')
+        ->whereNumber('export')
+        ->name('data-export.download');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)

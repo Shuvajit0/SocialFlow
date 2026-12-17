@@ -135,7 +135,11 @@ function FacebookPreview({ channel, text, media }: PreviewProps) {
     return (
         <div className="overflow-hidden rounded-lg border bg-card">
             <div className="flex items-center gap-2 p-3">
-                <ChannelAvatar name={channel.name} provider="facebook" />
+                <ChannelAvatar
+                    name={channel.name}
+                    src={channel.avatar_url}
+                    provider="facebook"
+                />
                 <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">
                         {channel.name}
@@ -177,6 +181,7 @@ function InstagramPreview({ channel, text, media }: PreviewProps) {
             <div className="flex items-center gap-2 p-3">
                 <ChannelAvatar
                     name={channel.name}
+                    src={channel.avatar_url}
                     provider="instagram"
                     size="sm"
                 />
@@ -234,7 +239,11 @@ function XPreview({ channel, text, media }: PreviewProps) {
 
     return (
         <div className="flex gap-3 rounded-lg border bg-card p-3">
-            <ChannelAvatar name={channel.name} provider="x" />
+            <ChannelAvatar
+                name={channel.name}
+                src={channel.avatar_url}
+                provider="x"
+            />
             <div className="min-w-0 flex-1 space-y-2">
                 <p className="truncate text-sm">
                     <span className="font-semibold">{channel.name}</span>{' '}
@@ -268,7 +277,11 @@ function LinkedInPreview({ channel, text, media }: PreviewProps) {
     return (
         <div className="overflow-hidden rounded-lg border bg-card">
             <div className="flex items-center gap-2 p-3">
-                <ChannelAvatar name={channel.name} provider="linkedin" />
+                <ChannelAvatar
+                    name={channel.name}
+                    src={channel.avatar_url}
+                    provider="linkedin"
+                />
                 <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">
                         {channel.name}

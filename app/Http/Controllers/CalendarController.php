@@ -45,7 +45,7 @@ class CalendarController extends Controller
             ->visibleTo($this->role($request))
             ->whereNotNull('scheduled_at')
             ->whereBetween('scheduled_at', [$start->utc()->format('Y-m-d H:i:s'), $end->utc()->format('Y-m-d H:i:s')])
-            ->with('targets.channel:id,provider,name,avatar')
+            ->with('targets.channel:id,provider,name,avatar_path')
             ->orderBy('scheduled_at')
             ->orderBy('id')
             ->get()
@@ -64,7 +64,7 @@ class CalendarController extends Controller
                         'id' => $t->channel->id,
                         'provider' => $t->channel->provider->value,
                         'name' => $t->channel->name,
-                        'avatar' => $t->channel->avatar,
+                        'avatar_url' => $t->channel->avatarUrl(),
                     ])->values(),
                 ];
             });

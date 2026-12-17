@@ -1,4 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { CookieNotice } from '@/components/legal/cookie-notice';
+import { LEGAL_LINKS } from '@/layouts/legal-layout';
 import { dashboard, login } from '@/routes';
 import { register } from '@/routes';
 
@@ -383,7 +385,19 @@ export default function Welcome() {
                     </main>
                 </div>
                 <div className="hidden h-14.5 lg:block"></div>
+                <footer className="flex w-full max-w-[335px] flex-wrap justify-center gap-x-4 gap-y-1 pb-6 text-xs text-[#706f6c] lg:max-w-4xl dark:text-[#A1A09A]">
+                    {LEGAL_LINKS.map((link) => (
+                        <Link
+                            key={link.href}
+                            href={link.href}
+                            className="hover:underline"
+                        >
+                            {link.label}
+                        </Link>
+                    ))}
+                </footer>
             </div>
+            <CookieNotice />
         </>
     );
 }

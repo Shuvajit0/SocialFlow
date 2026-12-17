@@ -376,6 +376,7 @@ export default function Composer({
                                             >
                                                 <ChannelAvatar
                                                     name={c.name}
+                                                    src={c.avatar_url}
                                                     provider={c.provider}
                                                     size="sm"
                                                 />
@@ -439,6 +440,7 @@ export default function Composer({
                                             {channel && (
                                                 <ChannelAvatar
                                                     name={channel.name}
+                                                    src={channel.avatar_url}
                                                     provider={channel.provider}
                                                     size="sm"
                                                     className="size-5 text-[8px]"

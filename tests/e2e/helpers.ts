@@ -90,3 +90,10 @@ export async function dragTo(
     });
     await page.mouse.up();
 }
+
+/** account.spec.ts users (E2eSeeder::seedPrivacy). */
+export const LEAVER = { email: 'leaver@example.com', password: 'password' };
+export const HEIR = { email: 'heir@example.com', password: 'password' };
+export const SCRAPPER = { email: 'scrapper@example.com', password: 'password' };
+export const LEAVER_WORKSPACE = 'Leaver Studio';
+export const SCRAP_WORKSPACE = 'Scrap Workspace';

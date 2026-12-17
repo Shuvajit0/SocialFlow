@@ -33,7 +33,7 @@ export type ComposerChannel = {
     provider: string;
     platform: string;
     name: string;
-    avatar: string | null;
+    avatar_url: string | null;
     status: 'active' | 'needs_reconnect' | 'disconnected';
     /** Beyond the plan's channel limit: no new posts until unlocked. */
     locked: boolean;
@@ -85,7 +85,7 @@ export type CalendarPost = {
         id: number;
         provider: string;
         name: string;
-        avatar: string | null;
+        avatar_url: string | null;
     }[];
 };
 

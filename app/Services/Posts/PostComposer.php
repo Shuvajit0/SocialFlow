@@ -12,6 +12,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Media\PostMediaAttacher;
+use App\Services\Plans\PlanLimits;
 use App\Support\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -103,6 +104,12 @@ class PostComposer
         return DB::transaction(function () use ($post, $user, $scheduledAtLocal, $timezone): Post {
             $post = $this->lockEditable($post);
             $targets = $post->targets()->get();
+            $channels = Channel::query()->whereKey($targets->pluck('channel_id'))->get();
+
+            // A draft only moves on the calendar; anything else is scheduled.
+            if ($post->status !== PostStatus::Draft) {
+                app(PlanLimits::class)->assertChannelsUnlocked($channels);
+            }
 
             $post->scheduleFor($scheduledAtLocal, $timezone);
 
@@ -120,7 +127,7 @@ class PostComposer
 
             $this->rebuildTargets(
                 $post,
-                Channel::query()->whereKey($targets->pluck('channel_id'))->get(),
+                $channels,
                 $targets->pluck('override_content', 'channel_id')->all(),
             );
 

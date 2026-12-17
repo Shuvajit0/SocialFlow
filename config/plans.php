@@ -33,6 +33,15 @@
 | it; token_budget = tokens one run may use (model steps plus captions); the
 | run reserves that many credits up front and gets the unused part back.
 |
+| max_channels: connected channels (any status). Connecting one more is
+| refused at the limit. After a downgrade, channels beyond the limit are
+| locked (computed, nothing is deleted): the owner's picks on the billing
+| page (channels.keep_active) stay active first, then the oldest. Locked
+| channels get no new posts, queue slots, agent drafts or metrics syncs;
+| their scheduled posts fail with "Channel locked by plan", and the owner
+| gets one Billing digest a day (channel_lock_digest_delay_minutes after the
+| first failure). An upgrade unlocks them at once. null = unlimited.
+|
 | upgrade_url: where "Upgrade" links point: the billing page (only the
 | billing owner can open it; others are asked to contact them). Prices and
 | Stripe live in config/billing.php; a workspace's plan is set by
@@ -45,8 +54,11 @@ return [
 
     'upgrade_url' => env('PLANS_UPGRADE_URL', '/billing'),
 
+    'channel_lock_digest_delay_minutes' => 60,
+
     'plans' => [
         'free' => [
+            'max_channels' => 3,
             'agent' => [
                 'enabled' => false,
                 'token_budget' => 0,
@@ -69,6 +81,7 @@ return [
             ],
         ],
         'starter' => [
+            'max_channels' => 10,
             'agent' => [
                 'enabled' => true,
                 'token_budget' => 20000,
@@ -91,6 +104,7 @@ return [
             ],
         ],
         'pro' => [
+            'max_channels' => 25,
             'agent' => [
                 'enabled' => true,
                 'token_budget' => 40000,
@@ -113,6 +127,7 @@ return [
             ],
         ],
         'agency' => [
+            'max_channels' => null,
             'agent' => [
                 'enabled' => true,
                 'token_budget' => 80000,

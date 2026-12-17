@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { Check, CreditCard, Minus } from 'lucide-react';
+import { Check, CreditCard, Lock, Minus } from 'lucide-react';
 import { useState } from 'react';
 import BillingController from '@/actions/App/Http/Controllers/Billing/BillingController';
 import Heading from '@/components/heading';
@@ -23,6 +23,7 @@ type BillingState = {
 type Meter = { used: number; limit: number | null };
 
 type Usage = {
+    channels: Meter;
     seats: Meter;
     clients: Meter;
     ai_credits: {
@@ -33,9 +34,18 @@ type Usage = {
     };
 };
 
+type BillingChannel = {
+    id: number;
+    name: string;
+    provider: string;
+    locked: boolean;
+    keep_active: boolean;
+};
+
 type PlanCard = {
     key: string;
     name: string;
+    channels: number | null;
     members: number | null;
     clients: number | null;
     ai_text_credits: number;
@@ -74,11 +84,13 @@ function UsageBar({
     used,
     limit,
     testId,
+    overNote = "Over the plan's limit: everyone stays, but new invitations are blocked until you upgrade.",
 }: {
     label: string;
     used: number;
     limit: number | null;
     testId: string;
+    overNote?: string;
 }) {
     const pct =
         limit === null || limit === 0
@@ -102,12 +114,114 @@ function UsageBar({
                 />
             </div>
             {over && (
-                <p className="text-xs text-muted-foreground">
-                    Over the plan's limit: everyone stays, but new invitations
-                    are blocked until you upgrade.
-                </p>
+                <p className="text-xs text-muted-foreground">{overNote}</p>
             )}
         </div>
+    );
+}
+
+/**
+ * Channels beyond the plan's limit are locked. The owner picks which stay
+ * active (up to the limit); unpicked slots go to the oldest channels.
+ */
+function LockedChannels({
+    channels,
+    limit,
+}: {
+    channels: BillingChannel[];
+    limit: number;
+}) {
+    const [picked, setPicked] = useState<number[]>(() =>
+        channels.filter((c) => !c.locked).map((c) => c.id),
+    );
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const locked = channels.filter((c) => c.locked);
+
+    const toggle = (id: number) =>
+        setPicked((ids) =>
+            ids.includes(id)
+                ? ids.filter((x) => x !== id)
+                : ids.length < limit
+                  ? [...ids, id]
+                  : ids,
+        );
+
+    const save = () => {
+        setSaving(true);
+        setError(null);
+        router.put(
+            BillingController.keepChannels().url,
+            { channel_ids: picked },
+            {
+                preserveScroll: true,
+                onError: (errors) =>
+                    setError(Object.values(errors)[0] ?? 'Please try again.'),
+                onFinish: () => setSaving(false),
+            },
+        );
+    };
+
+    return (
+        <section
+            className="space-y-3 rounded-xl border border-amber-300 p-4 dark:border-amber-900"
+            data-testid="locked-channels"
+        >
+            <h2 className="text-sm font-medium">Locked channels</h2>
+            <p className="text-sm text-muted-foreground">
+                Your plan allows {limit} {limit === 1 ? 'channel' : 'channels'}.
+                Locked channels keep their posts and analytics, but take no new
+                posts and their scheduled posts don&apos;t publish. Upgrade to
+                unlock them, or choose which channels stay active.
+            </p>
+            <ul className="space-y-1 text-sm">
+                {locked.map((c) => (
+                    <li key={c.id} className="flex items-center gap-2">
+                        <Lock className="size-3.5 text-muted-foreground" />
+                        {c.name}
+                        <span className="text-xs text-muted-foreground">
+                            {c.provider}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+            <div className="space-y-2">
+                <p className="text-sm font-medium">
+                    Choose which channels stay active ({picked.length} / {limit}
+                    )
+                </p>
+                <div className="grid gap-1 sm:grid-cols-2">
+                    {channels.map((c) => (
+                        <label
+                            key={c.id}
+                            className="flex items-center gap-2 text-sm"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={picked.includes(c.id)}
+                                disabled={
+                                    !picked.includes(c.id) &&
+                                    picked.length >= limit
+                                }
+                                onChange={() => toggle(c.id)}
+                            />
+                            {c.name}
+                            <span className="text-xs text-muted-foreground">
+                                {c.provider}
+                            </span>
+                        </label>
+                    ))}
+                </div>
+                {error && <p className="text-sm text-destructive">{error}</p>}
+                <Button
+                    size="sm"
+                    onClick={save}
+                    disabled={saving || picked.length === 0}
+                >
+                    Save active channels
+                </Button>
+            </div>
+        </section>
     );
 }
 
@@ -119,11 +233,15 @@ function UsageBar({
 export default function BillingIndex({
     billing,
     usage,
+    channels,
+    status,
     plans,
     currency,
 }: {
     billing: BillingState;
     usage: Usage;
+    channels: BillingChannel[];
+    status?: string | null;
     plans: PlanCard[];
     currency: string;
 }) {
@@ -166,6 +284,12 @@ export default function BillingIndex({
                     title="Billing"
                     description="Your workspace's plan, usage and payment details. Payments, cards and invoices are handled securely by Stripe."
                 />
+
+                {status && (
+                    <p className="text-sm font-medium text-green-600">
+                        {status}
+                    </p>
+                )}
 
                 {billing.checkout === 'success' && (
                     <p
@@ -236,6 +360,13 @@ export default function BillingIndex({
                             Usage
                         </h2>
                         <UsageBar
+                            label="Channels"
+                            used={usage.channels.used}
+                            limit={usage.channels.limit}
+                            testId="usage-channels"
+                            overNote="Over the plan's limit: the extra channels are locked (nothing is deleted) until you upgrade."
+                        />
+                        <UsageBar
                             label="Team seats"
                             used={usage.seats.used}
                             limit={usage.seats.limit}
@@ -255,6 +386,14 @@ export default function BillingIndex({
                         />
                     </div>
                 </section>
+
+                {usage.channels.limit !== null &&
+                    channels.some((c) => c.locked) && (
+                        <LockedChannels
+                            channels={channels}
+                            limit={usage.channels.limit}
+                        />
+                    )}
 
                 <section className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -325,6 +464,14 @@ export default function BillingIndex({
                                         </p>
                                     </div>
                                     <ul className="flex-1 space-y-1 text-sm">
+                                        <li>
+                                            {p.channels === null
+                                                ? 'Unlimited'
+                                                : p.channels}{' '}
+                                            {p.channels === 1
+                                                ? 'channel'
+                                                : 'channels'}
+                                        </li>
                                         <li>
                                             {p.members === null
                                                 ? 'Unlimited'

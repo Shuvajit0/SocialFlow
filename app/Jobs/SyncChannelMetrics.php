@@ -38,7 +38,8 @@ class SyncChannelMetrics implements ShouldBeUnique, ShouldQueue
     {
         $channel = Channel::acrossWorkspaces()->find($this->channelId);
 
-        if ($channel === null || ! $channel->isActive()) {
+        // Locked by the plan (queued before a downgrade): no read.
+        if ($channel === null || ! $channel->isActive() || $channel->isLockedByPlan()) {
             return;
         }
 

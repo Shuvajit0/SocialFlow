@@ -25,11 +25,12 @@ class SyncChannelMetricsCommand extends Command
     {
         $today = now()->utc()->startOfDay();
         $workspaces = [];
+        $locked = [];
         $dispatched = 0;
 
         Channel::acrossWorkspaces()
             ->where('status', ChannelStatus::Active)
-            ->chunkById(500, function ($channels) use ($limits, $today, &$workspaces, &$dispatched): void {
+            ->chunkById(500, function ($channels) use ($limits, $today, &$workspaces, &$locked, &$dispatched): void {
                 $lastDates = ChannelMetric::acrossWorkspaces()
                     ->whereIn('channel_id', $channels->modelKeys())
                     ->groupBy('channel_id')
@@ -42,6 +43,13 @@ class SyncChannelMetricsCommand extends Command
                     $every = $workspace === null ? null : $limits->channelSyncEveryDays($workspace, $channel->provider);
 
                     if ($every === null) {
+                        continue;
+                    }
+
+                    // Locked by the plan: no new reads; stored metrics stay.
+                    $locked[$workspace->id] ??= $limits->lockedChannelIds($workspace);
+
+                    if (in_array((int) $channel->id, $locked[$workspace->id], true)) {
                         continue;
                     }
 

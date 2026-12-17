@@ -13,6 +13,7 @@ type Channel = {
     avatar: string | null;
     status: 'active' | 'needs_reconnect' | 'disconnected';
     token_expires_at: string | null;
+    locked: boolean;
 };
 
 type Provider = { value: string; label: string };
@@ -29,15 +30,27 @@ export default function Channels({
     canManage,
     fake,
     status,
+    usage,
+    limitMessage,
+    upgradeUrl,
 }: {
     channels: Channel[];
     providers: Provider[];
     canManage: boolean;
     fake: boolean;
     status?: string;
+    usage: { used: number; limit: number | null };
+    limitMessage: string | null;
+    upgradeUrl: string | null;
 }) {
     const providerLabel = (value: string) =>
         providers.find((p) => p.value === value)?.label ?? value;
+
+    // At the limit only reconnects make sense: keep a provider's button when
+    // one of its channels needs reconnecting.
+    const canConnect = (provider: string) =>
+        limitMessage === null ||
+        channels.some((c) => c.provider === provider && c.status !== 'active');
 
     return (
         <>
@@ -55,7 +68,36 @@ export default function Channels({
                 )}
 
                 <section className="space-y-3">
-                    <h2 className="text-sm font-medium">Connected</h2>
+                    <h2 className="text-sm font-medium">
+                        Connected
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            Channels: {usage.used} /{' '}
+                            {usage.limit === null ? 'unlimited' : usage.limit}
+                        </span>
+                    </h2>
+                    {channels.some((c) => c.locked) && (
+                        <p className="text-sm text-amber-600">
+                            Some channels are locked because your plan allows
+                            fewer channels. Their data is kept, but they
+                            don&apos;t publish until you upgrade
+                            {upgradeUrl ? (
+                                <>
+                                    {' '}
+                                    or{' '}
+                                    <Link
+                                        href={upgradeUrl}
+                                        className="underline"
+                                    >
+                                        choose the active ones on the billing
+                                        page
+                                    </Link>
+                                </>
+                            ) : (
+                                ' or the billing owner picks which stay active'
+                            )}
+                            .
+                        </p>
+                    )}
                     {channels.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                             No channels connected yet.
@@ -76,6 +118,11 @@ export default function Channels({
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2">
+                                        {channel.locked && (
+                                            <Badge variant="outline">
+                                                Locked by plan
+                                            </Badge>
+                                        )}
                                         <Badge
                                             variant={
                                                 channel.status === 'active'
@@ -113,6 +160,21 @@ export default function Channels({
                                 </span>
                             )}
                         </h2>
+                        {limitMessage && (
+                            <p className="text-sm text-muted-foreground">
+                                {limitMessage}{' '}
+                                {upgradeUrl ? (
+                                    <Link
+                                        href={upgradeUrl}
+                                        className="font-medium underline"
+                                    >
+                                        Upgrade
+                                    </Link>
+                                ) : (
+                                    'Ask the billing owner to upgrade.'
+                                )}
+                            </p>
+                        )}
                         <div className="flex flex-wrap gap-2">
                             {providers.map((provider) => (
                                 <Form
@@ -125,7 +187,10 @@ export default function Channels({
                                         <Button
                                             type="submit"
                                             variant="outline"
-                                            disabled={processing}
+                                            disabled={
+                                                processing ||
+                                                !canConnect(provider.value)
+                                            }
                                         >
                                             Connect {provider.label}
                                             {fake && ' (fake)'}

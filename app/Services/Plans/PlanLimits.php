@@ -5,22 +5,28 @@ namespace App\Services\Plans;
 use App\Enums\MetricCheckpoint;
 use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
+use App\Models\Channel;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Everything a workspace's plan allows, read from config/plans.php.
- * (Channel limits will live here too.)
  *
+ * Channels: maxChannels(), channelsUsed(), canConnectChannel() and the
+ * computed plan lock (lockedChannelIds(), isChannelLocked()).
  * Metrics sync frequency: metricCheckpoints() and channelSyncEveryDays().
  * Reports: scheduledReports() and reportPoweredBy().
  * AI credits per month: aiTextCredits() and aiImageCredits().
  */
 class PlanLimits
 {
+    /** PostTarget.error when a scheduled post's channel is locked by the plan. */
+    public const CHANNEL_LOCKED_ERROR = 'Channel locked by plan';
+
     /**
      * @return array<string, mixed>
      */
@@ -276,5 +282,115 @@ class PlanLimits
         $max = (int) $this->maxMembers($workspace);
 
         return "Your plan allows {$max} ".($max === 1 ? 'member' : 'members').'. Upgrade to invite more.';
+    }
+
+    /**
+     * Connected channels allowed; null = unlimited.
+     */
+    public function maxChannels(Workspace $workspace): ?int
+    {
+        $plan = $this->plan($workspace);
+
+        if (! array_key_exists('max_channels', $plan)) {
+            return 0;
+        }
+
+        return $plan['max_channels'] === null ? null : max(0, (int) $plan['max_channels']);
+    }
+
+    /**
+     * Every channel of the workspace counts, whatever its status or lock.
+     */
+    public function channelsUsed(Workspace $workspace): int
+    {
+        return Channel::acrossWorkspaces()->where('workspace_id', $workspace->id)->count();
+    }
+
+    /**
+     * Can one more (new) channel be connected? Reconnecting a channel that is
+     * already there is always allowed.
+     */
+    public function canConnectChannel(Workspace $workspace): bool
+    {
+        $max = $this->maxChannels($workspace);
+
+        return $max === null || $this->channelsUsed($workspace) < $max;
+    }
+
+    public function channelLimitMessage(Workspace $workspace): string
+    {
+        $max = (int) $this->maxChannels($workspace);
+
+        return "Your plan allows {$max} ".($max === 1 ? 'channel' : 'channels').'. Upgrade to connect more.';
+    }
+
+    /**
+     * Channels beyond the plan's limit. Computed, never stored, so a plan
+     * change (either way) applies at once: the billing owner's picks
+     * (keep_active) stay active first, then the oldest channels.
+     *
+     * @return array<int, int>
+     */
+    public function lockedChannelIds(Workspace $workspace): array
+    {
+        $max = $this->maxChannels($workspace);
+
+        if ($max === null) {
+            return [];
+        }
+
+        return Channel::acrossWorkspaces()
+            ->where('workspace_id', $workspace->id)
+            ->orderByDesc('keep_active')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->pluck('id')
+            ->slice($max)
+            ->map(fn (mixed $id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    public function isChannelLocked(Channel $channel): bool
+    {
+        $workspace = $channel->relationLoaded('workspace') ? $channel->workspace : Workspace::find($channel->workspace_id);
+
+        return $workspace !== null && in_array((int) $channel->id, $this->lockedChannelIds($workspace), true);
+    }
+
+    public function channelLockedMessage(Channel $channel): string
+    {
+        return "{$channel->name} is locked by your plan. Upgrade, or choose it as an active channel on the billing page.";
+    }
+
+    /**
+     * Refuse new posts on locked channels (scheduling, queueing, approving).
+     *
+     * @param  Collection<int, Channel>  $channels
+     *
+     * @throws ValidationException
+     */
+    public function assertChannelsUnlocked(Collection $channels, string $key = 'channel_ids'): void
+    {
+        if ($channels->isEmpty()) {
+            return;
+        }
+
+        $messages = [];
+
+        foreach ($channels->groupBy('workspace_id') as $workspaceId => $group) {
+            $workspace = Workspace::find($workspaceId);
+            $locked = $workspace === null ? [] : $this->lockedChannelIds($workspace);
+
+            foreach ($group as $channel) {
+                if (in_array((int) $channel->id, $locked, true)) {
+                    $messages[] = $this->channelLockedMessage($channel);
+                }
+            }
+        }
+
+        if ($messages !== []) {
+            throw ValidationException::withMessages([$key => $messages]);
+        }
     }
 }

@@ -8,9 +8,11 @@ use App\Enums\PostStatus;
 use App\Events\PostApproved;
 use App\Events\PostRejected;
 use App\Models\Approval;
+use App\Models\Channel;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\Agent\AgentKillSwitch;
+use App\Services\Plans\PlanLimits;
 use App\Services\Posts\Exceptions\StalePostVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +28,11 @@ use Illuminate\Validation\ValidationException;
  */
 class PostApprovals
 {
-    public function __construct(protected PostDispatcher $dispatcher, protected AgentKillSwitch $agentKillSwitch) {}
+    public function __construct(
+        protected PostDispatcher $dispatcher,
+        protected AgentKillSwitch $agentKillSwitch,
+        protected PlanLimits $plans,
+    ) {}
 
     /**
      * pending_approval -> scheduled. With $publishNow the post is due right
@@ -52,6 +58,12 @@ class PostApprovals
                     'post' => $this->agentKillSwitch->message($reason).' Its drafts can be approved once it is resumed.',
                 ]);
             }
+
+            // A locked channel takes no new posts; the draft stays pending.
+            $this->plans->assertChannelsUnlocked(
+                Channel::acrossWorkspaces()->whereKey($post->targets()->pluck('channel_id'))->get(),
+                'post',
+            );
 
             if ($publishNow) {
                 $post->scheduled_at = CarbonImmutable::now();

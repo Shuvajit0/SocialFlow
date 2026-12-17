@@ -13,6 +13,7 @@ use App\Models\Channel;
 use App\Models\Media;
 use App\Models\Post;
 use App\Models\PostTarget;
+use App\Services\Plans\PlanLimits;
 use App\Services\Posts\PostComposer;
 use App\Services\Posts\PostValidator;
 use App\Services\Posts\PostWorkflow;
@@ -233,6 +234,8 @@ class PostController extends Controller
     protected function composer(Request $request, PostValidator $validator, ?Post $post): Response
     {
         $post?->load(['targets', 'media' => fn ($q) => $q->withTrashed()]);
+        $workspace = app(CurrentWorkspace::class)->get();
+        $locked = $workspace === null ? [] : app(PlanLimits::class)->lockedChannelIds($workspace);
 
         return Inertia::render('posts/composer', [
             'post' => $post === null ? null : [
@@ -259,6 +262,7 @@ class PostController extends Controller
             'approval' => $this->approvalHint($request),
             'channels' => Channel::query()->orderBy('name')->get()->map(fn (Channel $c) => [
                 'id' => $c->id,
+                'locked' => in_array($c->id, $locked, true),
                 'provider' => $c->provider->value,
                 'platform' => $c->provider->name,
                 'name' => $c->name,

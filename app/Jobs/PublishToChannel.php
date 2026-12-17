@@ -10,6 +10,8 @@ use App\Models\Media;
 use App\Models\PostTarget;
 use App\Services\Media\Exceptions\MediaNotReadyException;
 use App\Services\Media\Exceptions\MediaProcessingException;
+use App\Services\Plans\ChannelLockDigest;
+use App\Services\Plans\PlanLimits;
 use App\Services\Social\ChannelTokens;
 use App\Services\Social\Exceptions\PublishFailedException;
 use App\Services\Social\Exceptions\RateLimitedException;
@@ -102,6 +104,15 @@ class PublishToChannel implements ShouldQueue
 
             if ($channel === null || ! $channel->isActive()) {
                 $this->markFailed($target, 'Channel needs to be reconnected.');
+
+                return;
+            }
+
+            // Queued before a downgrade: the channel is now beyond the plan's
+            // limit. Never reaches the platform.
+            if ($channel->isLockedByPlan()) {
+                $this->markFailed($target, PlanLimits::CHANNEL_LOCKED_ERROR);
+                app(ChannelLockDigest::class)->record($target->workspace_id);
 
                 return;
             }

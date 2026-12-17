@@ -143,6 +143,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Billing: the billing owner only (WorkspacePolicy::manageBilling).
         Route::get('billing', [BillingController::class, 'show'])->name('billing.show');
         Route::post('billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
+        Route::put('billing/channels', [BillingController::class, 'keepChannels'])->name('billing.channels');
         Route::post('billing/portal', [BillingController::class, 'portal'])->middleware('throttle:10,1')->name('billing.portal');
 
         Route::get('approvals', [PostApprovalController::class, 'index'])->name('approvals.index');

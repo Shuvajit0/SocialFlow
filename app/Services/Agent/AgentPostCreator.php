@@ -13,6 +13,7 @@ use App\Models\Post;
 use App\Models\Workspace;
 use App\Services\Agent\Exceptions\AgentStop;
 use App\Services\Agent\Exceptions\ToolRefused;
+use App\Services\Plans\PlanLimits;
 use App\Services\Posts\PostTargets;
 use App\Services\Posts\PostValidator;
 use Carbon\CarbonImmutable;
@@ -38,6 +39,7 @@ class AgentPostCreator
         protected AgentKillSwitch $killSwitch,
         protected AgentAnomalyDetector $anomalies,
         protected PostValidator $validator,
+        protected PlanLimits $plans,
     ) {}
 
     /**
@@ -180,7 +182,14 @@ class AgentPostCreator
             throw new ToolRefused('Unknown channel id. Use the ids from get_brand_profile.');
         }
 
+        $workspace = Workspace::find($channels->first()->workspace_id);
+        $locked = $workspace === null ? [] : $this->plans->lockedChannelIds($workspace);
+
         foreach ($channels as $channel) {
+            if (in_array((int) $channel->id, $locked, true)) {
+                throw new ToolRefused("Channel {$channel->id} is locked by the workspace's plan. Use another channel.");
+            }
+
             if ($this->validator->limitsFor($channel)->requiresMedia) {
                 throw new ToolRefused("Channel {$channel->id} needs an image or video; the agent can't add media. Use another channel.");
             }

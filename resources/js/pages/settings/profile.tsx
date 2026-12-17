@@ -1,7 +1,10 @@
 import { Form, Head, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import DataExportSection from '@/components/data-export-section';
+import type { DataExportState } from '@/components/data-export-section';
 import DeleteUser from '@/components/delete-user';
+import type { OwnedWorkspace } from '@/components/delete-user';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -18,9 +21,13 @@ type PageProps = {
 export default function Profile({
     mustVerifyEmail,
     status,
+    ownedWorkspaces,
+    dataExport,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    ownedWorkspaces: OwnedWorkspace[];
+    dataExport: DataExportState | null;
 }) {
     const { auth } = usePage<PageProps>().props;
 
@@ -123,7 +130,9 @@ export default function Profile({
                 </Form>
             </div>
 
-            <DeleteUser />
+            <DataExportSection dataExport={dataExport} />
+
+            <DeleteUser ownedWorkspaces={ownedWorkspaces} />
         </>
     );
 }

@@ -99,7 +99,9 @@ return [
 
     'waits' => [
         'redis:default' => 60,
-        'redis:media' => 300,
+        'redis-long:media' => 300,
+        'redis-long:agent' => 600,
+        'redis-long:reports' => 600,
     ],
 
     /*
@@ -199,10 +201,10 @@ return [
     */
 
     'defaults' => [
-        // General work: notifications, metrics sync, media processing.
+        // General work: notifications, mail, small jobs.
         'supervisor-default' => [
             'connection' => 'redis',
-            'queue' => ['default', 'media'],
+            'queue' => ['default'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
             'maxProcesses' => 1,
@@ -211,6 +213,22 @@ return [
             'memory' => 128,
             'tries' => 1,
             'timeout' => 60,
+            'nice' => 0,
+        ],
+
+        // Media processing (App\\Jobs\\ProcessMedia, ffmpeg, 300s) and stored
+        // file deletion: on `redis-long`, whose retry_after exceeds 300s.
+        'supervisor-media' => [
+            'connection' => 'redis-long',
+            'queue' => ['media'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'size',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 3,
+            'timeout' => 320,
             'nice' => 0,
         ],
 
@@ -255,7 +273,7 @@ return [
         // The runner only starts a queued run, so a redelivery (retry_after)
         // never runs it twice.
         'supervisor-agent' => [
-            'connection' => 'redis',
+            'connection' => 'redis-long',
             'queue' => ['agent'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'size',
@@ -271,7 +289,7 @@ return [
         // PDF reports (headless Chrome / Gotenberg) and the scheduled report
         // email: slow, memory-heavy jobs kept away from the general queue.
         'supervisor-reports' => [
-            'connection' => 'redis',
+            'connection' => 'redis-long',
             'queue' => ['reports'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'size',
@@ -302,6 +320,9 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'supervisor-media' => [
+                'maxProcesses' => 3,
+            ],
             'supervisor-reports' => [
                 'maxProcesses' => 2,
             ],
@@ -318,6 +339,9 @@ return [
                 'maxProcesses' => 3,
             ],
             'supervisor-metrics' => [
+                'maxProcesses' => 1,
+            ],
+            'supervisor-media' => [
                 'maxProcesses' => 1,
             ],
             'supervisor-reports' => [

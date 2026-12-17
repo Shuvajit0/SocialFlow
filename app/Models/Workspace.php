@@ -38,6 +38,7 @@ use Laravel\Cashier\Billable;
  * @property Carbon|null $payment_failed_at
  * @property Carbon|null $billing_grace_ends_at
  * @property string|null $billing_unknown_price
+ * @property Carbon|null $payment_method_due_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -74,6 +75,7 @@ class Workspace extends Model
             'trial_reminded_at' => 'datetime',
             'payment_failed_at' => 'datetime',
             'billing_grace_ends_at' => 'datetime',
+            'payment_method_due_at' => 'datetime',
         ];
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ChannelStatus;
 use App\Enums\SocialProvider as Platform;
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
+use App\Jobs\StoreChannelAvatar;
 use App\Models\Channel;
 use App\Models\Workspace;
 use App\Services\Plans\PlanLimits;
@@ -36,8 +37,8 @@ class ChannelController extends Controller
         return Inertia::render('channels/index', [
             'channels' => Channel::query()
                 ->orderBy('name')
-                ->get(['id', 'provider', 'name', 'avatar', 'status', 'token_expires_at'])
-                ->map(fn (Channel $c) => [...$c->toArray(), 'locked' => in_array($c->id, $locked, true)]),
+                ->get(['id', 'provider', 'name', 'avatar_path', 'status', 'token_expires_at'])
+                ->map(fn (Channel $c) => [...$c->toArray(), 'avatar_url' => $c->avatarUrl(), 'locked' => in_array($c->id, $locked, true)]),
             'usage' => ['used' => $limits->channelsUsed($workspace), 'limit' => $limits->maxChannels($workspace)],
             'limitMessage' => $limits->canConnectChannel($workspace) ? null : $limits->channelLimitMessage($workspace),
             'upgradeUrl' => $limits->upgradeUrlFor($request->user(), $workspace),
@@ -104,7 +105,8 @@ class ChannelController extends Controller
                 ['provider' => $provider, 'external_id' => $account->externalId],
                 [
                     'name' => $account->name,
-                    'avatar' => $account->avatar,
+                    'avatar_source_url' => $account->avatar,
+                    'provider_user_id' => $account->providerUserId,
                     'access_token' => $account->accessToken,
                     'refresh_token' => $account->refreshToken,
                     'token_expires_at' => $account->expiresAt,
@@ -112,6 +114,9 @@ class ChannelController extends Controller
                 ],
             );
         });
+
+        // Our own copy of the avatar (never hot-linked from the platform's CDN).
+        StoreChannelAvatar::dispatch($channel->id);
 
         return redirect()->route('channels.index')->with('status', "Connected {$channel->name}.");
     }

@@ -1,7 +1,9 @@
 <?php
 
+use App\Support\Doctor\Doctor;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -37,3 +39,15 @@ Schedule::command('brand-examples:refresh')->weeklyOn(1, '04:20')->withoutOverla
 // and ended card-free trials move to the free plan.
 Schedule::command('billing:expire-grace')->hourlyAt(7)->withoutOverlapping()->onOneServer();
 Schedule::command('billing:expire-trials')->hourlyAt(37)->withoutOverlapping()->onOneServer();
+
+// Privacy (docs/PLAN.md, "Deploy, privacy and data deletion"): expired
+// "download your data" zips.
+Schedule::command('exports:prune')->dailyAt('03:55')->withoutOverlapping()->onOneServer();
+
+// Channel avatars: our own copies, refreshed weekly (platform URLs expire).
+Schedule::command('channels:refresh-avatars')->weeklyOn(3, '03:10')->withoutOverlapping()->onOneServer();
+
+// Ops (docs/DEPLOY.md): `app:doctor` reads this to prove cron is running.
+Schedule::call(fn () => Cache::put(Doctor::SCHEDULER_HEARTBEAT, now()->timestamp, now()->addHour()))
+    ->everyMinute()
+    ->name('doctor:scheduler-heartbeat');

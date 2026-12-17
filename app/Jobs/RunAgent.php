@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Concerns\RunsLong;
 use App\Services\Agent\AgentRunner;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,7 +15,7 @@ use Illuminate\Foundation\Queue\Queueable;
  */
 class RunAgent implements ShouldBeUnique, ShouldQueue
 {
-    use Queueable;
+    use Queueable, RunsLong;
 
     public int $tries = 1;
 
@@ -22,6 +23,7 @@ class RunAgent implements ShouldBeUnique, ShouldQueue
     {
         $this->timeout = (int) config('agent.max_run_minutes', 15) * 60;
         $this->onQueue('agent');
+        $this->onLongConnection();
     }
 
     public function uniqueId(): string

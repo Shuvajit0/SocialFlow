@@ -66,7 +66,7 @@ class PostController extends Controller
 
         $posts = (clone $base)
             ->when($tabs[$tab], fn (Builder $q, array $statuses) => $q->whereIn('status', $statuses))
-            ->with(['targets.channel:id,provider,name,avatar,status', 'media'])
+            ->with(['targets.channel:id,provider,name,avatar_path,status', 'media'])
             ->orderByRaw('case when scheduled_at is null then 1 else 0 end')
             ->orderByDesc('scheduled_at')
             ->orderByDesc('id')
@@ -89,6 +89,7 @@ class PostController extends Controller
                     'channel_id' => $t->channel_id,
                     'provider' => $t->channel->provider->value,
                     'name' => $t->channel->name,
+                    'avatar_url' => $t->channel->avatarUrl(),
                     'status' => $t->status->value,
                     'error' => $t->error,
                     'url' => $t->url,
@@ -266,7 +267,7 @@ class PostController extends Controller
                 'provider' => $c->provider->value,
                 'platform' => $c->provider->name,
                 'name' => $c->name,
-                'avatar' => $c->avatar,
+                'avatar_url' => $c->avatarUrl(),
                 'status' => $c->status->value,
                 'limits' => $validator->limitsFor($c)->toArray(),
             ])->values(),

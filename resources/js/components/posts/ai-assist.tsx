@@ -442,6 +442,7 @@ export function AiAssist({
                                     {channel && (
                                         <ChannelAvatar
                                             name={channel.name}
+                                            src={channel.avatar_url}
                                             provider={channel.provider}
                                             size="sm"
                                             className="size-5 text-[8px]"

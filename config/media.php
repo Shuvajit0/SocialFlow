@@ -79,6 +79,19 @@ return [
         'thumbnail_width' => 400,
     ],
 
+    /*
+    | Channel avatars (App\Services\Media\AvatarFetcher): downloaded from
+    | the platform once on connect and weekly, re-encoded and served by us, so
+    | the CSP never allows a social CDN. Only https, public IPs, images.
+    */
+    'avatars' => [
+        'max_bytes' => 2 * 1024 * 1024,
+        'timeout' => 5,
+        'max_redirects' => 2,
+        'size' => 256,
+        'mimes' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+    ],
+
     // PublishToChannel releases the job for this many seconds while media is still processing.
     'not_ready_release_delay' => 60,
 

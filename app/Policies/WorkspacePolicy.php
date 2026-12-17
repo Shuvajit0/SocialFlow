@@ -102,6 +102,14 @@ class WorkspacePolicy
         return $workspace->isBillingOwner($user) && $this->role($user, $workspace) !== null;
     }
 
+    /**
+     * Deleting the workspace or handing it to someone else: the billing owner only.
+     */
+    public function deleteWorkspace(User $user, Workspace $workspace): bool
+    {
+        return $this->manageBilling($user, $workspace);
+    }
+
     public function commentOnPosts(User $user, Workspace $workspace): bool
     {
         return $this->role($user, $workspace) !== null;

@@ -24,6 +24,9 @@ class BillingNotification extends WorkspaceNotification
     /** Daily digest: scheduled posts failed because their channel is locked by the plan. */
     public const CHANNELS_LOCKED = 'channels_locked';
 
+    /** Ownership transfer: the new billing owner must add a card ($date: next renewal). */
+    public const OWNERSHIP_RECEIVED = 'ownership_received';
+
     /**
      * @param  string|null  $date  ISO 8601: when the grace period / trial ends
      */
@@ -55,6 +58,7 @@ class BillingNotification extends WorkspaceNotification
             self::DOWNGRADED => 'Your workspace is now on the Free plan',
             self::TRIAL_ENDING => 'Your trial ends soon',
             self::UNKNOWN_PRICE => 'We could not match your subscription to a plan',
+            self::OWNERSHIP_RECEIVED => 'You are now the billing owner',
             self::CHANNELS_LOCKED => (int) $this->count === 1
                 ? '1 scheduled post failed: channel locked by plan'
                 : ((int) $this->count).' scheduled posts failed: channel locked by plan',
@@ -72,6 +76,9 @@ class BillingNotification extends WorkspaceNotification
             self::DOWNGRADED => 'Your paid plan has ended. Posts, channels, members and clients stay, but new invitations, Agent mode and scheduled reports follow the Free plan limits, and channels beyond its limit are locked (their scheduled posts don\'t publish) until you upgrade.',
             self::TRIAL_ENDING => "Your {$plan} trial ends on {$date}. Choose a plan to keep its limits; otherwise the workspace moves to the Free plan.",
             self::CHANNELS_LOCKED => 'Your plan allows fewer channels than this workspace has, so posts scheduled on the locked channels were not published. No data was removed. Upgrade, or choose which channels stay active on the billing page.',
+            self::OWNERSHIP_RECEIVED => $this->date === null
+                ? 'You are now the billing owner of this workspace: plan changes, invoices and deleting the workspace are yours.'
+                : "You are now the billing owner of this workspace. The previous owner's card was removed: add your payment method before {$date}, when the subscription renews. Without one, the renewal fails and the workspace moves to the Free plan after the grace period.",
             self::UNKNOWN_PRICE => 'Your subscription uses a price this app does not know, so the workspace is on the Free plan for now. Please contact support; no data was removed.',
             default => 'Open billing for details.',
         };

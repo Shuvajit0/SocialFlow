@@ -53,6 +53,8 @@ class BillingController extends Controller
                 'subscribed_plan' => $current['plan'] ?? null,
                 'trial_ends_at' => $workspace->trial_ends_at?->isFuture() ? $workspace->trial_ends_at->toIso8601String() : null,
                 'grace_ends_at' => $workspace->billing_grace_ends_at?->toIso8601String(),
+                // After an ownership transfer: add a card before this date.
+                'payment_method_due_at' => $workspace->payment_method_due_at?->toIso8601String(),
                 'ends_at' => $subscription?->ends_at?->toIso8601String(),
                 'has_subscription' => $this->hasSubscription($subscription),
                 'has_customer' => $workspace->hasStripeId(),

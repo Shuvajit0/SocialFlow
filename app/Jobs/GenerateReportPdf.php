@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\ReportKind;
 use App\Enums\ReportStatus;
+use App\Jobs\Concerns\RunsLong;
 use App\Models\Channel;
 use App\Models\Report;
 use App\Models\User;
@@ -26,7 +27,7 @@ use Throwable;
  */
 class GenerateReportPdf implements ShouldQueue
 {
-    use Dispatchable, Queueable;
+    use Dispatchable, Queueable, RunsLong;
 
     public int $tries = 3;
 
@@ -38,6 +39,7 @@ class GenerateReportPdf implements ShouldQueue
     public function __construct(public int $reportId)
     {
         $this->onQueue(config('reports.queue', 'reports'));
+        $this->onLongConnection();
     }
 
     public function handle(CurrentWorkspace $current, ReportPdf $pdf): void

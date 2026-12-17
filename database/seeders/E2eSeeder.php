@@ -51,6 +51,18 @@ class E2eSeeder extends Seeder
 
     public const ANALYTICS_WORKSPACE = 'Dhaka Bakes Analytics';
 
+    /** account.spec.ts: owns LEAVER_WORKSPACE (HEIR is its admin), hands it over, then deletes their account. */
+    public const LEAVER_EMAIL = 'leaver@example.com';
+
+    public const HEIR_EMAIL = 'heir@example.com';
+
+    public const LEAVER_WORKSPACE = 'Leaver Studio';
+
+    /** account.spec.ts: deletes SCRAP_WORKSPACE by typing its name. */
+    public const SCRAPPER_EMAIL = 'scrapper@example.com';
+
+    public const SCRAP_WORKSPACE = 'Scrap Workspace';
+
     public function run(): void
     {
         E2eGuard::assertSafe();
@@ -88,7 +100,7 @@ class E2eSeeder extends Seeder
         $channel = fn (SocialProvider $provider, string $name) => Channel::factory()->provider($provider)->create([
             'workspace_id' => $workspace->id,
             'name' => $name,
-            'avatar' => null,
+            'avatar_source_url' => null,
         ]);
 
         $facebook = $channel(SocialProvider::Facebook, 'Dhaka Bakes');
@@ -152,6 +164,25 @@ class E2eSeeder extends Seeder
         ]);
 
         $this->seedAnalytics();
+        $this->seedPrivacy();
+    }
+
+    protected function seedPrivacy(): void
+    {
+        $make = fn (string $name, string $email) => User::factory()->withWorkspace()->create([
+            'name' => $name,
+            'email' => $email,
+            'password' => Hash::make(self::PASSWORD),
+            'timezone' => self::TIMEZONE,
+        ])->refresh();
+
+        $leaver = $make('E2E Leaver', self::LEAVER_EMAIL);
+        $leaver->currentWorkspace->update(['name' => self::LEAVER_WORKSPACE]);
+        $heir = $make('E2E Heir', self::HEIR_EMAIL);
+        $leaver->currentWorkspace->addMember($heir, WorkspaceRole::Admin);
+
+        $scrapper = $make('E2E Scrapper', self::SCRAPPER_EMAIL);
+        $scrapper->currentWorkspace->update(['name' => self::SCRAP_WORKSPACE]);
     }
 
     protected function seedAnalytics(): void
@@ -169,7 +200,7 @@ class E2eSeeder extends Seeder
             Channel::factory()->provider($provider)->create([
                 'workspace_id' => $workspace->id,
                 'name' => $name,
-                'avatar' => null,
+                'avatar_source_url' => null,
             ]);
         }
 

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
+use App\Jobs\Concerns\RunsLong;
 use App\Models\Media;
 use App\Services\Media\Exceptions\MediaProcessingException;
 use App\Services\Media\VideoProbe;
@@ -32,7 +33,7 @@ use Throwable;
  */
 class ProcessMedia implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable;
+    use Dispatchable, InteractsWithQueue, Queueable, RunsLong;
 
     public int $tries = 3;
 
@@ -41,6 +42,7 @@ class ProcessMedia implements ShouldQueue
     public function __construct(public int $mediaId)
     {
         $this->onQueue((string) config('media.queue', 'media'));
+        $this->onLongConnection();
     }
 
     public function handle(CurrentWorkspace $current, ImageManagerInterface $images, VideoProbe $probe): void

@@ -14,6 +14,8 @@ import type {
     BrandProfile,
     PlanSummary,
 } from '@/components/workspace-settings/ai-settings';
+import { DangerZone } from '@/components/workspace-settings/danger-zone';
+import type { DangerZoneProps } from '@/components/workspace-settings/danger-zone';
 import { ReportSettings } from '@/components/workspace-settings/report-settings';
 import type { ReportSettingsProps } from '@/components/workspace-settings/report-settings';
 import { edit } from '@/routes/workspace-settings';
@@ -76,7 +78,9 @@ export default function WorkspaceSettings({
     agent,
     brandExamples,
     brandExampleLimits,
+    danger,
 }: {
+    danger: DangerZoneProps | null;
     approval: ApprovalSettings;
     channels: { id: number; provider: string; name: string }[];
     reports: ReportSettingsProps;
@@ -217,6 +221,11 @@ export default function WorkspaceSettings({
             <div className="max-w-2xl p-4 pt-0">
                 <ReportSettings reports={reports} />
             </div>
+            {danger && (
+                <div className="max-w-2xl p-4 pt-0">
+                    <DangerZone danger={danger} />
+                </div>
+            )}
         </>
     );
 }

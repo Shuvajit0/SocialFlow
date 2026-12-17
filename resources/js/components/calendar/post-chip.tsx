@@ -47,6 +47,7 @@ export function PostChipBody({
                     <ChannelAvatar
                         key={c.id}
                         name={c.name}
+                        src={c.avatar_url}
                         provider={c.provider}
                         size="sm"
                         className="size-5 text-[8px] ring-2 ring-background [&>span]:hidden"

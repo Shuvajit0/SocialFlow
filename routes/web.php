@@ -7,6 +7,7 @@ use App\Http\Controllers\AiComposeController;
 use App\Http\Controllers\Billing\BillingController;
 use App\Http\Controllers\Billing\StripeWebhookController;
 use App\Http\Controllers\CalendarController;
+use App\Http\Controllers\ChannelAvatarController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ChannelSettingsController;
 use App\Http\Controllers\DashboardController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\PostApprovalController;
 use App\Http\Controllers\PostCommentController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\PostMediaController;
+use App\Http\Controllers\Privacy\MetaDataDeletionController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Reports\ReportExportController;
 use App\Http\Controllers\Reports\ReportUnsubscribeController;
@@ -23,11 +25,28 @@ use App\Http\Controllers\Team\CurrentWorkspaceController;
 use App\Http\Controllers\Team\InvitationAcceptController;
 use App\Http\Controllers\Team\InvitationController;
 use App\Http\Controllers\Team\MemberController;
+use App\Http\Controllers\Team\OwnershipTransferController;
 use App\Http\Controllers\Team\WorkspaceController;
 use App\Http\Controllers\WorkspaceSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+// Legal pages (public; templates to be reviewed by a lawyer before launch).
+Route::inertia('privacy', 'legal/privacy')->name('legal.privacy');
+Route::inertia('terms', 'legal/terms')->name('legal.terms');
+Route::inertia('data-deletion', 'legal/data-deletion')->name('legal.data-deletion');
+Route::inertia('cookies', 'legal/cookies')->name('legal.cookies');
+
+// Meta's data deletion callback (signed_request, no session) and the public
+// status page its response links to.
+Route::post('meta/data-deletion', [MetaDataDeletionController::class, 'store'])
+    ->middleware('throttle:60,1')
+    ->name('meta.data-deletion');
+Route::get('data-deletion/status/{code}', [MetaDataDeletionController::class, 'show'])
+    ->where('code', '[A-Za-z0-9]{1,32}')
+    ->middleware('throttle:30,1')
+    ->name('data-deletion.status');
 
 // Invitation links from the email: open to guests (signed + token checked).
 Route::get('invitations/{invitation}/accept', [InvitationAcceptController::class, 'show'])
@@ -109,6 +128,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::get('workspace/settings', [WorkspaceSettingsController::class, 'edit'])->name('workspace-settings.edit');
             Route::put('workspace/settings', [WorkspaceSettingsController::class, 'update'])->name('workspace-settings.update');
+            // Danger zone: the billing owner only (WorkspacePolicy::deleteWorkspace).
+            Route::post('workspace/transfer', [OwnershipTransferController::class, 'store'])->middleware('throttle:6,1')->name('workspace.transfer');
+            Route::delete('workspace', [WorkspaceController::class, 'destroy'])->middleware('throttle:6,1')->name('workspace.destroy');
             Route::put('workspace/settings/brand', [WorkspaceSettingsController::class, 'updateBrand'])->name('workspace-settings.brand.update');
             Route::put('workspace/settings/ai', [WorkspaceSettingsController::class, 'updateAi'])->name('workspace-settings.ai.update');
             Route::put('workspace/settings/agent', [AgentSettingsController::class, 'update'])->name('workspace-settings.agent.update');
@@ -119,6 +141,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('workspace/settings/logo', [WorkspaceSettingsController::class, 'storeLogo'])->name('workspace-settings.logo.store');
             Route::delete('workspace/settings/logo', [WorkspaceSettingsController::class, 'destroyLogo'])->name('workspace-settings.logo.destroy');
         });
+
+        // Our stored copy of a channel avatar (members, clients included).
+        Route::get('channels/{channel}/avatar', ChannelAvatarController::class)->whereNumber('channel')->name('channels.avatar');
 
         Route::get('calendar', [CalendarController::class, 'index'])->name('calendar');
 

@@ -119,7 +119,7 @@ class PostPresenter
             'provider' => $c->provider->value,
             'platform' => $c->provider->name,
             'name' => $c->name,
-            'avatar' => $c->avatar,
+            'avatar_url' => $c->avatarUrl(),
             'status' => $c->status->value,
             'limits' => $this->validator->limitsFor($c)->toArray(),
         ];

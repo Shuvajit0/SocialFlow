@@ -112,6 +112,7 @@ class ProfileUpdateTest extends TestCase
             ->actingAs($user)
             ->delete(route('profile.destroy'), [
                 'password' => 'password',
+                'confirmation' => 'DELETE',
             ]);
 
         $response
@@ -131,6 +132,7 @@ class ProfileUpdateTest extends TestCase
             ->from(route('profile.edit'))
             ->delete(route('profile.destroy'), [
                 'password' => 'wrong-password',
+                'confirmation' => 'DELETE',
             ]);
 
         $response

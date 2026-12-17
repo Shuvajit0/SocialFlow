@@ -68,7 +68,22 @@ return [
             'driver' => 'redis',
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+            // Must exceed the longest job timeout on this connection
+            // (supervisor-publish: 120s), or a running job is handed to a
+            // second worker. Long jobs use `redis-long` below.
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 150),
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
+        // Agent runs and PDF reports (App\Jobs\Concerns\RunsLong): their
+        // timeouts (agent: AGENT_MAX_RUN_MINUTES * 60 + 30) are far above the
+        // default connection's retry_after (docs/DEPLOY.md, "Queues").
+        'redis-long' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'agent',
+            'retry_after' => (int) env('REDIS_LONG_QUEUE_RETRY_AFTER', ((int) env('AGENT_MAX_RUN_MINUTES', 15)) * 60 + 90),
             'block_for' => null,
             'after_commit' => false,
         ],

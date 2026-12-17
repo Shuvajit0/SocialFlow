@@ -117,6 +117,7 @@ class StripeWebhookController extends WebhookController
     {
         if ($workspace = $this->workspaceFor($payload)) {
             $this->sync->paymentSucceeded($workspace);
+            $this->paymentMethodAdded($workspace);
         }
 
         return $this->successMethod();
@@ -124,11 +125,40 @@ class StripeWebhookController extends WebhookController
 
     /**
      * Cashier would fetch the default payment method from Stripe here; the
-     * card is managed in the Customer Portal and not shown in the app.
+     * card is managed in the Customer Portal and not shown in the app. A
+     * default payment method clears the "add your card" banner of a new
+     * billing owner.
      */
     protected function handleCustomerUpdated(array $payload)
     {
+        $object = $payload['data']['object'] ?? [];
+        $default = $object['invoice_settings']['default_payment_method'] ?? $object['default_source'] ?? null;
+        $customer = $object['id'] ?? null;
+
+        if ($default !== null && is_string($customer) && ($workspace = Cashier::findBillable($customer)) instanceof Workspace) {
+            $this->paymentMethodAdded($workspace);
+        }
+
         return $this->successMethod();
+    }
+
+    /**
+     * A card was added in the Customer Portal (after an ownership transfer).
+     */
+    protected function handlePaymentMethodAttached(array $payload)
+    {
+        if ($workspace = $this->workspaceFor($payload)) {
+            $this->paymentMethodAdded($workspace);
+        }
+
+        return $this->successMethod();
+    }
+
+    protected function paymentMethodAdded(Workspace $workspace): void
+    {
+        if ($workspace->payment_method_due_at !== null) {
+            $workspace->forceFill(['payment_method_due_at' => null])->save();
+        }
     }
 
     protected function handlePaymentMethodAutomaticallyUpdated(array $payload)

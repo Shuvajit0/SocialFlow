@@ -1,0 +1,4 @@
+# Laravel scheduler (posts:dispatch-due every minute, metrics, reports,
+# billing, agent and privacy jobs; see routes/console.php).
+# Forge: Server → Scheduler → "php artisan schedule:run", every minute, user forge.
+* * * * * forge cd /home/forge/app.example.com && php artisan schedule:run >> /dev/null 2>&1

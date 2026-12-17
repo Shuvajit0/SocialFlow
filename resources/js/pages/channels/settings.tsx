@@ -62,7 +62,12 @@ export default function ChannelSettings({
     status,
     suggestions,
 }: {
-    channel: { id: number; provider: string; name: string };
+    channel: {
+        id: number;
+        provider: string;
+        name: string;
+        avatar_url: string | null;
+    };
     slots: Slot[];
     days: string[];
     timezone: string;
@@ -86,6 +91,7 @@ export default function ChannelSettings({
                 <div className="flex items-center gap-3">
                     <ChannelAvatar
                         name={channel.name}
+                        src={channel.avatar_url}
                         provider={channel.provider}
                     />
                     <Heading

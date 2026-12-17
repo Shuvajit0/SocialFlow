@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Models\Workspace;
+use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -64,5 +65,47 @@ class StripeBillingGateway implements BillingGateway
         $workspace->createOrGetStripeCustomer();
 
         return $workspace->billingPortalUrl($returnUrl, $options);
+    }
+
+    public function cancelNow(Workspace $workspace): void
+    {
+        $subscription = $workspace->subscription((string) config('billing.subscription', 'default'));
+
+        if ($subscription !== null && ! $subscription->ended()) {
+            $subscription->cancelNow();
+        }
+    }
+
+    public function syncCustomer(Workspace $workspace): void
+    {
+        if ($workspace->hasStripeId()) {
+            $workspace->syncStripeCustomerDetails();
+        }
+    }
+
+    public function detachPaymentMethods(Workspace $workspace): int
+    {
+        if (! $workspace->hasStripeId()) {
+            return 0;
+        }
+
+        $methods = $workspace->paymentMethods();
+        $methods->each(fn ($method) => $method->delete());
+
+        return $methods->count();
+    }
+
+    public function nextRenewalAt(Workspace $workspace): ?CarbonImmutable
+    {
+        $subscription = $workspace->subscription((string) config('billing.subscription', 'default'));
+
+        if ($subscription === null || ! $subscription->valid() || $subscription->onGracePeriod()) {
+            return null;
+        }
+
+        $stripe = $subscription->asStripeSubscription();
+        $end = $stripe->items->data[0]->current_period_end ?? $stripe->current_period_end ?? null;
+
+        return is_int($end) ? CarbonImmutable::createFromTimestamp($end) : null;
     }
 }

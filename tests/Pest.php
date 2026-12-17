@@ -41,6 +41,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Tests\Support\ScriptedAgentDriver;
@@ -641,4 +642,108 @@ function agentRaceInSeparateProcesses(int $workers, int $attemptsEach): array
         DB::purge('race');
         @unlink($path);
     }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Billing helpers (Stripe webhooks signed locally, no network)
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Make the workspace a Stripe customer (as Checkout would).
+ */
+function billingCustomer(Workspace $workspace): Workspace
+{
+    $workspace->forceFill(['stripe_id' => 'cus_test_'.$workspace->id])->save();
+
+    return $workspace->fresh();
+}
+
+/**
+ * A Stripe subscription object for the workspace's customer.
+ *
+ * @param  array<string, mixed>  $extra
+ * @return array<string, mixed>
+ */
+function stripeSubscription(Workspace $workspace, string $price, string $status = 'active', string $id = 'sub_test_1', array $extra = []): array
+{
+    return array_merge([
+        'id' => $id,
+        'object' => 'subscription',
+        'customer' => $workspace->stripe_id,
+        'status' => $status,
+        'metadata' => ['type' => 'default', 'workspace_id' => (string) $workspace->id],
+        'cancel_at_period_end' => false,
+        'cancel_at' => null,
+        'canceled_at' => null,
+        'trial_end' => null,
+        'items' => ['object' => 'list', 'data' => [[
+            'id' => 'si_'.$id,
+            'object' => 'subscription_item',
+            'quantity' => 1,
+            'price' => ['id' => $price, 'product' => 'prod_test'],
+        ]]],
+    ], $extra);
+}
+
+/**
+ * A Stripe invoice object for the workspace's customer.
+ *
+ * @return array<string, mixed>
+ */
+function stripeInvoice(Workspace $workspace, string $subscriptionId = 'sub_test_1'): array
+{
+    return [
+        'id' => 'in_'.Str::random(10),
+        'object' => 'invoice',
+        'customer' => $workspace->stripe_id,
+        'parent' => ['subscription_details' => ['subscription' => $subscriptionId, 'metadata' => []]],
+        'metadata' => [],
+    ];
+}
+
+/**
+ * @param  array<string, mixed>  $object
+ * @return array<string, mixed>
+ */
+function stripeEvent(string $type, array $object, ?string $id = null, ?int $created = null): array
+{
+    return [
+        'id' => $id ?? 'evt_'.Str::random(16),
+        'object' => 'event',
+        'type' => $type,
+        'created' => $created ?? now()->getTimestamp(),
+        'data' => ['object' => $object],
+    ];
+}
+
+/**
+ * POST the event to the webhook with a valid Stripe-Signature header (or the
+ * given header, to test a bad one).
+ *
+ * @param  array<string, mixed>|string  $event
+ */
+function postStripeEvent(array|string $event, ?string $signature = null): TestResponse
+{
+    $body = is_string($event) ? $event : json_encode($event, JSON_THROW_ON_ERROR);
+    // Stripe's SDK checks the tolerance against the real clock, not Carbon's.
+    $timestamp = time();
+    $signature ??= 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, (string) config('cashier.webhook.secret'));
+
+    return test()->call('POST', '/stripe/webhook', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_STRIPE_SIGNATURE' => $signature,
+    ], $body);
+}
+
+/**
+ * Subscribe the workspace through webhook events (as Checkout completing
+ * would) and return it fresh.
+ */
+function subscribeVia(Workspace $workspace, string $price, string $id = 'sub_test_1'): Workspace
+{
+    postStripeEvent(stripeEvent('customer.subscription.created', stripeSubscription($workspace, $price, id: $id)))->assertOk();
+
+    return $workspace->fresh();
 }

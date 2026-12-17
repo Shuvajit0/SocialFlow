@@ -141,6 +141,7 @@ export type ComposerAi = {
     enabled: boolean;
     can_use: boolean;
     credits: AiCredits;
-    upgrade_url: string;
+    /** Null unless the user is the billing owner (only they can upgrade). */
+    upgrade_url: string | null;
     message: string | null;
 };

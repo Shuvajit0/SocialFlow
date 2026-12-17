@@ -65,12 +65,18 @@ export default function AgentIndex({
                         data-testid="agent-upgrade"
                     >
                         <p>{agent.upgrade_message}</p>
-                        <a
-                            href={agent.upgrade_url}
-                            className="mt-2 inline-block font-medium underline"
-                        >
-                            See plans
-                        </a>
+                        {agent.upgrade_url ? (
+                            <a
+                                href={agent.upgrade_url}
+                                className="mt-2 inline-block font-medium underline"
+                            >
+                                See plans
+                            </a>
+                        ) : (
+                            <p className="mt-2">
+                                Ask the workspace owner to upgrade the plan.
+                            </p>
+                        )}
                     </div>
                 )}
 

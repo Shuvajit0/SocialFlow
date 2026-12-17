@@ -5,8 +5,10 @@ namespace App\Services\Plans;
 use App\Enums\MetricCheckpoint;
 use App\Enums\SocialProvider;
 use App\Enums\WorkspaceRole;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -126,7 +128,17 @@ class PlanLimits
 
     public function upgradeUrl(): string
     {
-        return (string) config('plans.upgrade_url', '/workspace/settings#plan');
+        return (string) config('plans.upgrade_url', '/billing');
+    }
+
+    /**
+     * The upgrade link for this user: only the billing owner can open the
+     * billing page, so everyone else gets null (the UI asks them to contact
+     * the owner instead of linking to a 403).
+     */
+    public function upgradeUrlFor(?User $user, Workspace $workspace): ?string
+    {
+        return $user !== null && Gate::forUser($user)->allows('manageBilling', $workspace) ? $this->upgradeUrl() : null;
     }
 
     /**

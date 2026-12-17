@@ -70,7 +70,8 @@ class E2eSeeder extends Seeder
             'password' => Hash::make(self::PASSWORD),
             'timezone' => self::TIMEZONE,
         ]);
-        Workspace::createFor($teammate, "Teammate's Workspace");
+        // Free plan, no trial (billing.spec.ts upgrades it through the fake Checkout).
+        Workspace::createFor($teammate, "Teammate's Workspace", trial: false);
 
         // Approval is off by default; approval.spec.ts turns it on and off again.
         foreach ([[self::EDITOR_EMAIL, 'E2E Editor', WorkspaceRole::Editor], [self::APPROVER_EMAIL, 'E2E Approver', WorkspaceRole::Approver]] as [$email, $name, $role]) {

@@ -65,6 +65,7 @@ class HandleInertiaRequests extends Middleware
                         'manageSettings' => $gate->allows('manageSettings', $workspace),
                         'viewWorkspaceTools' => $gate->allows('viewWorkspaceTools', $workspace),
                         'useAgent' => $gate->allows('useAgent', $workspace),
+                        'manageBilling' => $gate->allows('manageBilling', $workspace),
                     ],
                 ];
             },

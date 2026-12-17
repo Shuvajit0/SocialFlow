@@ -13,6 +13,11 @@ final class NotificationPreferences
 {
     public static function wantsEmail(User $user, NotificationType $type): bool
     {
+        // Not on the preferences page (e.g. billing): always the default.
+        if (! $type->configurable()) {
+            return $type->defaultEmail();
+        }
+
         $email = (array) (($user->notification_preferences ?? [])['email'] ?? []);
 
         return array_key_exists($type->value, $email) ? (bool) $email[$type->value] : $type->defaultEmail();

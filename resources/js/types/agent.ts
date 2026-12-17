@@ -57,7 +57,8 @@ export type AgentRunDetail = AgentRunSummary & {
 export type AgentPageState = {
     enabled: boolean;
     upgrade_message: string | null;
-    upgrade_url: string;
+    /** Null unless the user is the billing owner (only they can upgrade). */
+    upgrade_url: string | null;
     paused: boolean;
     globally_disabled: boolean;
     disabled_message: string | null;

@@ -32,3 +32,8 @@ Schedule::command('ai:release-stale-reservations')->everyFiveMinutes()->withoutO
 Schedule::command('agent:release-stale-runs')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('agent:prune')->dailyAt('04:50')->withoutOverlapping()->onOneServer();
 Schedule::command('brand-examples:refresh')->weeklyOn(1, '04:20')->withoutOverlapping()->onOneServer();
+
+// Billing (docs/PLAN.md, "Billing"): failed payments past their grace period
+// and ended card-free trials move to the free plan.
+Schedule::command('billing:expire-grace')->hourlyAt(7)->withoutOverlapping()->onOneServer();
+Schedule::command('billing:expire-trials')->hourlyAt(37)->withoutOverlapping()->onOneServer();

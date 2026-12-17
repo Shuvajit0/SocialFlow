@@ -292,7 +292,29 @@ Metric availability platform-bhede alada (jemon X-e read call-e credit khoroch h
   - **Charge:** asol token × model multiplier / 1,000, reserve-e cap na. Reserve-er beshi hole puro charge; `used` limit chhariye jete pare, tokhon porer reserve fail. UI / API-te remaining kokhono negative na (0).
   - **Refund:** provider error ba khali uttor-e. Crash hole `ai:release-stale-reservations` (proti 5 minute) 10 minute-er purono reservation refund kore.
   - Image bucket ekhon shudhu data model-e (`image_credits_*`); image generation pore.
-  - Credit shesh hole composer-e "0 AI credits left" + upgrade link (`PLANS_UPGRADE_URL`, billing na thaka porjonto workspace settings-er "Plan & AI credits"). Publish pipeline credit dekhe na.
+  - Credit shesh hole composer-e "0 AI credits left" + upgrade link (`PLANS_UPGRADE_URL`, the billing page; billing owner only). Publish pipeline credit dekhe na.
+
+### Billing (Stripe, Laravel Cashier)
+
+Billing is per workspace: the workspace is the Stripe customer (Cashier's `Billable` on `Workspace`) and its billing owner is `workspaces.owner_id`. Plans are `free`, `starter`, `pro` and `agency`; their limits stay in `config/plans.php` (read through `PlanLimits`), and `config/billing.php` maps each paid plan's monthly and yearly Stripe Price ID (env) to it. SSLCommerz / bKash is not built yet.
+
+- **No card form of our own.** A new subscription goes through Stripe Checkout; changing the plan of an existing subscription opens the Customer Portal's "confirm plan change" flow (Stripe shows the proration and handles card authentication). Card, cancellation, invoices and tax IDs are in the Customer Portal.
+- **Billing page** (`/billing`, `BillingController`): the billing owner only (`WorkspacePolicy::manageBilling`); other owners, admins and everyone else get 403. It shows the plan and its status (trial, active, cancelling, payment overdue), usage (seats, clients, AI credits) and the plan cards. Every "Upgrade" link (`PlanLimits::upgradeUrl`, `PLANS_UPGRADE_URL`, default `/billing`) points here, but only for the billing owner (`upgradeUrlFor()`); other users are asked to contact the owner.
+- **Webhook** (`POST /stripe/webhook`, `StripeWebhookController`): signature checked by `VerifyStripeSignature`; a bad or missing signature, or no configured secret, is a 400. The event ID goes into `stripe_webhook_events` in the same transaction as its effects, so a repeat delivery changes nothing; a failure rolls back and Stripe retries. A subscription event older than the last one applied to that subscription (`subscriptions.stripe_event_at`) is skipped. Handled: `customer.subscription.created|updated|deleted`, `invoice.payment_failed`, `invoice.paid`.
+- **Plan sync** (`App\Services\Billing\BillingSync`, the only place that sets the plan from billing): a valid subscription (active, trialing, or cancelled but paid until its period end) gives its price's plan; every limit follows because everything reads `PlanLimits`, and the AI credit balance is refreshed at once, so an upgrade's credits are usable right away. An unknown price never throws: the workspace gets free, the billing owner gets one notification, and a warning with only the workspace ID and price ID is logged. Only billing events call it, so a workspace that never touched Stripe keeps a plan set by hand.
+- **Downgrade:** posts, members and clients stay; only new work beyond the limits stops (invitations 422, Agent mode 403 on free, scheduled reports 422 off Pro / Agency).
+- **Failed payment:** the paid plan stays for a grace period (`BILLING_GRACE_DAYS`, 7) and the billing owner gets a bell notification and an email (billing mail can't be turned off). `billing:expire-grace` (hourly) then moves the workspace to free and tells the owner. A paid invoice clears it and brings the plan back, also after the drop.
+- **Trial:** a user's first own workspace gets Pro for 14 days without a card (`config/billing.php` `trial`; once per user, `users.trial_used_at`). `billing:expire-trials` (hourly) reminds the owner 3 days before the end and then moves it to free unless a subscription took over.
+- **Tax:** `Cashier::calculateTaxes()` (Stripe Tax) with tax ID collection, required billing address and the customer's name and address saved from Checkout, so invoices carry the business name, address and VAT ID.
+- **Tests:** `BILLING_DRIVER=fake` (`FakeBillingGateway`) returns Stripe-shaped Checkout / Portal URLs without network; webhook tests sign events locally with the test secret.
+
+**Billing: production setup**
+
+- Env: `BILLING_DRIVER=stripe`, `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_{STARTER,PRO,AGENCY}_{MONTHLY,YEARLY}`; optional `BILLING_GRACE_DAYS`, `BILLING_TRIAL_DAYS`, `BILLING_TAX`. The prices shown on the billing page are in `config/billing.php` `display`; keep them in step with Stripe.
+- Stripe webhook endpoint `https://<app>/stripe/webhook` with the events above.
+- Customer Portal: allow updating payment methods, cancelling, invoice history, tax IDs, and switching between the six prices (needed for the plan change flow).
+- Stripe Tax: register where you collect tax; products need a tax code.
+- Smart Retries: after the last retry, cancel the subscription (the app has already moved the workspace to free after the grace period).
 
 **Unused media cleanup:** upload-er shomoy `expires_at = now() + plan-er din`.
 

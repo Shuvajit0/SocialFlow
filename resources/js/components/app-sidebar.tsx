@@ -4,6 +4,7 @@ import {
     Bot,
     CalendarDays,
     CheckCircle2,
+    CreditCard,
     Settings2,
     FolderGit2,
     ImageIcon,
@@ -33,6 +34,7 @@ import { index as postsIndex } from '@/routes/posts';
 import { index as membersIndex } from '@/routes/members';
 import { index as agentIndex } from '@/routes/agent';
 import { index as approvalsIndex } from '@/routes/approvals';
+import { show as billingShow } from '@/routes/billing';
 import { edit as workspaceSettings } from '@/routes/workspace-settings';
 import type { NavItem } from '@/types';
 
@@ -78,6 +80,13 @@ function useMainNavItems(): NavItem[] {
             href: workspaceSettings(),
             icon: Settings2,
             testId: 'nav-workspace-settings',
+        },
+        // Billing: the workspace's billing owner only.
+        can?.manageBilling && {
+            title: 'Billing',
+            href: billingShow(),
+            icon: CreditCard,
+            testId: 'nav-billing',
         },
     ];
 

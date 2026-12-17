@@ -93,6 +93,15 @@ class WorkspacePolicy
         return Response::allow();
     }
 
+    /**
+     * Billing (plan, Checkout, Customer Portal): only the billing owner
+     * (workspaces.owner_id), not every member with the owner role.
+     */
+    public function manageBilling(User $user, Workspace $workspace): bool
+    {
+        return $workspace->isBillingOwner($user) && $this->role($user, $workspace) !== null;
+    }
+
     public function commentOnPosts(User $user, Workspace $workspace): bool
     {
         return $this->role($user, $workspace) !== null;

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkspaceRole;
+use App\Services\Billing\WorkspaceTrial;
 use App\Services\Notifications\NotificationCleanup;
 use Database\Factories\WorkspaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,10 +13,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Cashier\Billable;
 
 /**
  * The tenant boundary. Not itself workspace-scoped; access is decided by membership.
+ *
+ * Also the Stripe customer (Cashier's Billable): billing is per workspace and
+ * the billing owner is owner_id. Billing columns are never mass assignable;
+ * App\Services\Billing\BillingSync sets them.
  *
  * @property int $id
  * @property string $name
@@ -25,6 +32,12 @@ use Illuminate\Support\Str;
  * @property array<string, mixed>|null $settings
  * @property bool $agent_paused
  * @property int|null $agent_daily_cap
+ * @property string|null $stripe_id
+ * @property Carbon|null $trial_ends_at
+ * @property Carbon|null $trial_reminded_at
+ * @property Carbon|null $payment_failed_at
+ * @property Carbon|null $billing_grace_ends_at
+ * @property string|null $billing_unknown_price
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -32,7 +45,7 @@ use Illuminate\Support\Str;
 class Workspace extends Model
 {
     /** @use HasFactory<WorkspaceFactory> */
-    use HasFactory;
+    use Billable, HasFactory;
 
     protected $attributes = [
         'plan' => 'free',
@@ -57,23 +70,35 @@ class Workspace extends Model
             'settings' => 'array',
             'agent_paused' => 'boolean',
             'agent_daily_cap' => 'integer',
+            'trial_ends_at' => 'datetime',
+            'trial_reminded_at' => 'datetime',
+            'payment_failed_at' => 'datetime',
+            'billing_grace_ends_at' => 'datetime',
         ];
     }
 
     /**
      * Create a workspace owned by the given user, with the owner membership
-     * and the user's current workspace set.
+     * and the user's current workspace set. With $trial, the owner's one
+     * card-free trial starts here if they haven't had it (WorkspaceTrial).
      */
-    public static function createFor(User $owner, string $name): self
+    public static function createFor(User $owner, string $name, bool $trial = true): self
     {
-        $workspace = new self(['name' => $name]);
-        $workspace->owner()->associate($owner);
-        $workspace->save();
+        return DB::transaction(function () use ($owner, $name, $trial): self {
+            $workspace = new self(['name' => $name]);
+            $workspace->owner()->associate($owner);
+            $workspace->save();
 
-        $workspace->addMember($owner, WorkspaceRole::Owner);
-        $owner->switchWorkspace($workspace);
+            $workspace->addMember($owner, WorkspaceRole::Owner);
+            $owner->switchWorkspace($workspace);
 
-        return $workspace;
+            // The card-free trial, once per user (docs/PLAN.md, "Billing").
+            if ($trial) {
+                app(WorkspaceTrial::class)->startIfEligible($workspace, $owner);
+            }
+
+            return $workspace;
+        });
     }
 
     /**
@@ -124,5 +149,26 @@ class Workspace extends Model
     public function hasMember(User $user): bool
     {
         return $this->users()->whereKey($user->getKey())->exists();
+    }
+
+    public function isBillingOwner(User $user): bool
+    {
+        return $user->id === $this->owner_id;
+    }
+
+    /**
+     * Synced to the Stripe customer: the business name on invoices.
+     */
+    public function stripeName(): ?string
+    {
+        return $this->name;
+    }
+
+    /**
+     * Invoices and Stripe's own emails go to the billing owner.
+     */
+    public function stripeEmail(): ?string
+    {
+        return $this->owner?->email;
     }
 }

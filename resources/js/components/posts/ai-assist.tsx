@@ -25,10 +25,13 @@ type Answer = {
     variants?: Variant[];
     credits?: AiCredits;
     message?: string;
-    upgrade_url?: string;
+    upgrade_url?: string | null;
 };
 
 const TONES: Tone[] = ['professional', 'casual', 'friendly', 'witty'];
+
+/** Shown instead of an upgrade link to everyone but the billing owner. */
+const ASK_OWNER = 'Ask the workspace owner to upgrade the plan.';
 
 /** Suggestions for the language field; any language name can be typed. */
 const LANGUAGES = [
@@ -97,6 +100,7 @@ export function AiAssist({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [upgradeUrl, setUpgradeUrl] = useState<string | null>(null);
+    const [outOfCreditsError, setOutOfCreditsError] = useState(false);
     const [credits, setCredits] = useState<AiCredits>(ai.credits);
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [suggestionAction, setSuggestionAction] = useState<Action | null>(
@@ -138,6 +142,7 @@ export function AiAssist({
         setBusy(true);
         setError(null);
         setUpgradeUrl(null);
+        setOutOfCreditsError(false);
 
         const channelId =
             action === 'shorten'
@@ -167,9 +172,10 @@ export function AiAssist({
                     res.message ??
                     'Something went wrong. Please try again.',
             );
+            setOutOfCreditsError(res.status === 402);
             setUpgradeUrl(
                 res.status === 402
-                    ? (body.upgrade_url ?? ai.upgrade_url)
+                    ? (body.upgrade_url ?? ai.upgrade_url ?? null)
                     : null,
             );
 
@@ -218,12 +224,16 @@ export function AiAssist({
                 >
                     {ai.message ??
                         "You've used all of this month's AI credits. Scheduled posts keep publishing as usual."}{' '}
-                    <Link
-                        href={ai.upgrade_url}
-                        className="font-medium underline"
-                    >
-                        Upgrade for more credits
-                    </Link>
+                    {ai.upgrade_url ? (
+                        <Link
+                            href={ai.upgrade_url}
+                            className="font-medium underline"
+                        >
+                            Upgrade for more credits
+                        </Link>
+                    ) : (
+                        <span>{ASK_OWNER}</span>
+                    )}
                 </p>
             ) : (
                 <>
@@ -344,6 +354,9 @@ export function AiAssist({
                         >
                             Upgrade
                         </Link>
+                    )}
+                    {outOfCreditsError && !upgradeUrl && (
+                        <span>{ASK_OWNER}</span>
                     )}
                 </p>
             )}

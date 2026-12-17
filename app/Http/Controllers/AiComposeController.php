@@ -89,7 +89,7 @@ class AiComposeController extends Controller
         } catch (InsufficientAiCredits) {
             return response()->json([
                 'message' => $limits->aiCreditsMessage(),
-                'upgrade_url' => $limits->upgradeUrl(),
+                'upgrade_url' => $limits->upgradeUrlFor($request->user(), $workspace),
                 'credits' => $credits->summary($workspace),
             ], 402);
         } catch (AiUnavailable $e) {

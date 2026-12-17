@@ -37,7 +37,7 @@ use Inertia\Response;
  */
 class WorkspaceSettingsController extends Controller
 {
-    public function edit(PlanLimits $limits, AiPresenter $ai, AgentKillSwitch $killSwitch): Response
+    public function edit(Request $request, PlanLimits $limits, AiPresenter $ai, AgentKillSwitch $killSwitch): Response
     {
         $workspace = $this->workspace();
         Gate::authorize('manageSettings', $workspace);
@@ -50,7 +50,7 @@ class WorkspaceSettingsController extends Controller
             'channels' => Channel::query()->orderBy('name')->get(['id', 'provider', 'name']),
             'brand' => (BrandProfile::query()->first() ?? new BrandProfile)->toFormArray(),
             'ai' => AiSettings::fromWorkspace($workspace)->toArray(),
-            'plan' => $ai->settings($workspace),
+            'plan' => $ai->settings($request->user(), $workspace),
             'agent' => [
                 'enabled' => $limits->agentEnabled($workspace),
                 'paused' => $workspace->agent_paused,

@@ -4,6 +4,8 @@ use App\Http\Controllers\Agent\AgentController;
 use App\Http\Controllers\Agent\AgentSettingsController;
 use App\Http\Controllers\Agent\BrandExampleController;
 use App\Http\Controllers\AiComposeController;
+use App\Http\Controllers\Billing\BillingController;
+use App\Http\Controllers\Billing\StripeWebhookController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ChannelSettingsController;
@@ -46,6 +48,11 @@ Route::post('reports/unsubscribe/{workspace}/{user}', [ReportUnsubscribeControll
     ->middleware(['signed', 'throttle:20,1'])
     ->whereNumber(['workspace', 'user'])
     ->name('reports.unsubscribe.confirm');
+
+// Stripe webhooks: no session, signature checked (400 when it fails).
+Route::post('stripe/webhook', [StripeWebhookController::class, 'handleWebhook'])
+    ->middleware('stripe.signature')
+    ->name('stripe.webhook');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Users without any workspace land here (no `workspace` middleware, so it
@@ -132,6 +139,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('agent/runs', [AgentController::class, 'store'])->middleware('throttle:agent')->name('agent.runs.store');
         Route::get('agent/runs/{run}', [AgentController::class, 'show'])->whereNumber('run')->name('agent.runs.show');
         Route::get('agent/runs/{run}/status', [AgentController::class, 'status'])->whereNumber('run')->name('agent.runs.status');
+
+        // Billing: the billing owner only (WorkspacePolicy::manageBilling).
+        Route::get('billing', [BillingController::class, 'show'])->name('billing.show');
+        Route::post('billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
+        Route::post('billing/portal', [BillingController::class, 'portal'])->middleware('throttle:10,1')->name('billing.portal');
 
         Route::get('approvals', [PostApprovalController::class, 'index'])->name('approvals.index');
         Route::post('posts/{post}/approve', [PostApprovalController::class, 'approve'])->name('posts.approve');

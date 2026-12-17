@@ -27,10 +27,14 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
      */
     protected function gate(): void
     {
-        Gate::define('viewHorizon', function ($user = null) {
-            return in_array(optional($user)->email, [
-                //
-            ]);
+        // HORIZON_ADMIN_EMAILS (config/horizon.php admin_emails), compared
+        // case-insensitively; a user who hasn't verified their email is refused.
+        Gate::define('viewHorizon', function ($user = null): bool {
+            if ($user === null || ! is_string($user->email) || $user->email_verified_at === null) {
+                return false;
+            }
+
+            return in_array(mb_strtolower($user->email), (array) config('horizon.admin_emails', []), true);
         });
     }
 }

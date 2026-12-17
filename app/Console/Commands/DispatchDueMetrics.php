@@ -32,6 +32,7 @@ class DispatchDueMetrics extends Command
     {
         $grace = (int) config('social.metrics.grace_hours', 48);
         $workspaces = [];
+        $locked = [];
         $dispatched = 0;
 
         foreach (MetricCheckpoint::cases() as $checkpoint) {
@@ -48,12 +49,19 @@ class DispatchDueMetrics extends Command
                     ->from('post_metrics')
                     ->whereColumn('post_metrics.post_target_id', 'post_targets.id')
                     ->where('post_metrics.checkpoint', $checkpoint->value))
-                ->chunkById(500, function ($targets) use ($checkpoint, $limits, &$workspaces, &$dispatched): void {
+                ->chunkById(500, function ($targets) use ($checkpoint, $limits, &$workspaces, &$locked, &$dispatched): void {
                     foreach ($targets as $target) {
                         /** @var PostTarget $target */
                         $workspace = $workspaces[$target->workspace_id] ??= Workspace::find($target->workspace_id);
 
                         if ($workspace === null || ! in_array($checkpoint, $limits->metricCheckpoints($workspace, $target->channel->provider), true)) {
+                            continue;
+                        }
+
+                        // Locked by the plan: no new reads; stored metrics stay.
+                        $locked[$workspace->id] ??= $limits->lockedChannelIds($workspace);
+
+                        if (in_array((int) $target->channel_id, $locked[$workspace->id], true)) {
                             continue;
                         }
 

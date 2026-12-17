@@ -359,6 +359,13 @@ export default function Composer({
                                                 onClick={() =>
                                                     toggleChannel(c.id)
                                                 }
+                                                // Locked: can be removed, not added.
+                                                disabled={c.locked && !on}
+                                                title={
+                                                    c.locked
+                                                        ? 'Locked by your plan'
+                                                        : undefined
+                                                }
                                                 aria-pressed={on}
                                                 className={cn(
                                                     'flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm transition',
@@ -375,6 +382,12 @@ export default function Composer({
                                                 <span className="max-w-40 truncate">
                                                     {c.name}
                                                 </span>
+                                                {c.locked && (
+                                                    <Lock
+                                                        className="size-3.5 text-muted-foreground"
+                                                        aria-label="Locked by plan"
+                                                    />
+                                                )}
                                                 {c.status !== 'active' && (
                                                     <AlertTriangle
                                                         className="size-3.5 text-amber-500"

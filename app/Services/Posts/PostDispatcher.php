@@ -7,7 +7,10 @@ use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
 use App\Jobs\PublishToChannel;
 use App\Models\Post;
+use App\Models\Workspace;
 use App\Services\Agent\AgentKillSwitch;
+use App\Services\Plans\ChannelLockDigest;
+use App\Services\Plans\PlanLimits;
 use App\Support\CurrentWorkspace;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +21,12 @@ use Illuminate\Support\Facades\DB;
  */
 class PostDispatcher
 {
-    public function __construct(protected CurrentWorkspace $current, protected AgentKillSwitch $agentKillSwitch) {}
+    public function __construct(
+        protected CurrentWorkspace $current,
+        protected AgentKillSwitch $agentKillSwitch,
+        protected PlanLimits $plans,
+        protected ChannelLockDigest $lockDigest,
+    ) {}
 
     /**
      * @return int number of jobs queued (0 if the post was not due / already taken)
@@ -51,7 +59,24 @@ class PostDispatcher
                 $post->status = $targets->isEmpty() ? PostStatus::Failed : PostStatus::Publishing;
                 $post->save();
 
+                // Channels beyond the plan's limit: fail without a job (the
+                // data stays; the owner gets the daily lock digest).
+                $workspace = Workspace::find($post->workspace_id);
+                $locked = $workspace === null ? [] : $this->plans->lockedChannelIds($workspace);
+                $queued = 0;
+                $lockedTargets = 0;
+
                 foreach ($targets as $target) {
+                    if (in_array((int) $target->channel_id, $locked, true)) {
+                        $target->status = PostTargetStatus::Failed;
+                        $target->error = PlanLimits::CHANNEL_LOCKED_ERROR;
+                        $target->save();
+                        $lockedTargets++;
+
+                        continue;
+                    }
+
+                    $queued++;
                     $target->status = PostTargetStatus::Queued;
                     $target->save();
 
@@ -60,7 +85,12 @@ class PostDispatcher
                         ->afterCommit();
                 }
 
-                return $targets->count();
+                if ($lockedTargets > 0) {
+                    $post->refreshPublishStatus();
+                    $this->lockDigest->record($post->workspace_id);
+                }
+
+                return $queued;
             });
         });
     }

@@ -6,8 +6,10 @@ use App\Enums\ChannelStatus;
 use App\Models\AgentRun;
 use App\Models\BrandProfile;
 use App\Models\Channel;
+use App\Models\Workspace;
 use App\Services\Agent\BrandExamples;
 use App\Services\Agent\Exceptions\ToolRefused;
+use App\Services\Plans\PlanLimits;
 use App\Services\Posts\PostValidator;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 
@@ -17,7 +19,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
  */
 class GetBrandProfile extends AgentTool
 {
-    public function __construct(protected BrandExamples $examples, protected PostValidator $validator) {}
+    public function __construct(protected BrandExamples $examples, protected PostValidator $validator, protected PlanLimits $plans) {}
 
     public function name(): string
     {
@@ -38,7 +40,11 @@ class GetBrandProfile extends AgentTool
 
     public function execute(array $input, AgentRun $run): array
     {
-        $channels = Channel::query()->where('status', ChannelStatus::Active)->orderBy('id')->get();
+        $workspace = Workspace::find($run->workspace_id);
+        $locked = $workspace === null ? [] : $this->plans->lockedChannelIds($workspace);
+
+        // Locked channels (beyond the plan's limit) take no agent drafts.
+        $channels = Channel::query()->where('status', ChannelStatus::Active)->whereKeyNot($locked)->orderBy('id')->get();
         $only = $this->int($input, 'channel_id');
 
         if ($only !== null && ! $channels->contains('id', $only)) {

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ChannelStatus;
 use App\Enums\SocialProvider;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Services\Plans\PlanLimits;
 use Database\Factories\ChannelFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -27,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $refresh_token
  * @property Carbon|null $token_expires_at
  * @property ChannelStatus $status
+ * @property bool $keep_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -41,6 +43,7 @@ class Channel extends Model
 
     protected $attributes = [
         'status' => 'active',
+        'keep_active' => false,
     ];
 
     protected function casts(): array
@@ -51,6 +54,7 @@ class Channel extends Model
             'access_token' => 'encrypted',
             'refresh_token' => 'encrypted',
             'token_expires_at' => 'datetime',
+            'keep_active' => 'boolean',
         ];
     }
 
@@ -86,6 +90,14 @@ class Channel extends Model
     public function markNeedsReconnect(): void
     {
         $this->forceFill(['status' => ChannelStatus::NeedsReconnect])->save();
+    }
+
+    /**
+     * Beyond the workspace plan's channel limit (PlanLimits::lockedChannelIds).
+     */
+    public function isLockedByPlan(): bool
+    {
+        return app(PlanLimits::class)->isChannelLocked($this);
     }
 
     public function isActive(): bool

@@ -35,6 +35,8 @@ export type ComposerChannel = {
     name: string;
     avatar: string | null;
     status: 'active' | 'needs_reconnect' | 'disconnected';
+    /** Beyond the plan's channel limit: no new posts until unlocked. */
+    locked: boolean;
     limits: ProviderLimits;
 };
 

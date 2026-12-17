@@ -6,10 +6,13 @@ use App\Enums\ChannelStatus;
 use App\Enums\SocialProvider as Platform;
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
 use App\Models\Channel;
+use App\Models\Workspace;
+use App\Services\Plans\PlanLimits;
 use App\Services\Social\SocialProviderManager;
 use App\Support\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,12 +28,19 @@ class ChannelController extends Controller
 {
     use ChecksWorkspaceRole;
 
-    public function index(Request $request): Response
+    public function index(Request $request, PlanLimits $limits): Response
     {
+        $workspace = app(CurrentWorkspace::class)->get() ?? abort(404);
+        $locked = $limits->lockedChannelIds($workspace);
+
         return Inertia::render('channels/index', [
             'channels' => Channel::query()
                 ->orderBy('name')
-                ->get(['id', 'provider', 'name', 'avatar', 'status', 'token_expires_at']),
+                ->get(['id', 'provider', 'name', 'avatar', 'status', 'token_expires_at'])
+                ->map(fn (Channel $c) => [...$c->toArray(), 'locked' => in_array($c->id, $locked, true)]),
+            'usage' => ['used' => $limits->channelsUsed($workspace), 'limit' => $limits->maxChannels($workspace)],
+            'limitMessage' => $limits->canConnectChannel($workspace) ? null : $limits->channelLimitMessage($workspace),
+            'upgradeUrl' => $limits->upgradeUrlFor($request->user(), $workspace),
             'providers' => collect(Platform::cases())
                 ->map(fn (Platform $p) => ['value' => $p->value, 'label' => $p->name])
                 ->values(),
@@ -54,7 +64,7 @@ class ChannelController extends Controller
         return Inertia::location($providers->for($provider)->authorizeUrl($state));
     }
 
-    public function callback(Request $request, Platform $provider, SocialProviderManager $providers): RedirectResponse
+    public function callback(Request $request, Platform $provider, SocialProviderManager $providers, PlanLimits $limits): RedirectResponse
     {
         abort_unless($this->canManageChannels($request), 403);
 
@@ -75,17 +85,33 @@ class ChannelController extends Controller
             abort(422, 'Could not connect the channel.');
         }
 
-        $channel = Channel::updateOrCreate(
-            ['provider' => $provider, 'external_id' => $account->externalId],
-            [
-                'name' => $account->name,
-                'avatar' => $account->avatar,
-                'access_token' => $account->accessToken,
-                'refresh_token' => $account->refreshToken,
-                'token_expires_at' => $account->expiresAt,
-                'status' => ChannelStatus::Active,
-            ],
-        );
+        $channel = DB::transaction(function () use ($provider, $account, $limits): Channel {
+            // Serialize connects per workspace, so two callbacks can't both
+            // take the last free channel.
+            $workspace = Workspace::query()->lockForUpdate()->findOrFail(app(CurrentWorkspace::class)->id());
+
+            $exists = Channel::query()
+                ->where('provider', $provider)
+                ->where('external_id', $account->externalId)
+                ->exists();
+
+            // Reconnecting a channel that is already there never counts.
+            if (! $exists && ! $limits->canConnectChannel($workspace)) {
+                abort(422, $limits->channelLimitMessage($workspace));
+            }
+
+            return Channel::updateOrCreate(
+                ['provider' => $provider, 'external_id' => $account->externalId],
+                [
+                    'name' => $account->name,
+                    'avatar' => $account->avatar,
+                    'access_token' => $account->accessToken,
+                    'refresh_token' => $account->refreshToken,
+                    'token_expires_at' => $account->expiresAt,
+                    'status' => ChannelStatus::Active,
+                ],
+            );
+        });
 
         return redirect()->route('channels.index')->with('status', "Connected {$channel->name}.");
     }

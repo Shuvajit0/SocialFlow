@@ -6,6 +6,8 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Models\Channel;
 use App\Models\Media;
+use App\Models\Workspace;
+use App\Services\Plans\PlanLimits;
 use App\Services\Social\Data\ProviderLimits;
 use App\Services\Social\SocialProviderManager;
 use App\Services\Social\Text\XTextLength;
@@ -19,7 +21,7 @@ use Illuminate\Support\Collection;
  */
 class PostValidator
 {
-    public function __construct(protected SocialProviderManager $providers) {}
+    public function __construct(protected SocialProviderManager $providers, protected PlanLimits $plans) {}
 
     public function limitsFor(Channel $channel): ProviderLimits
     {
@@ -54,6 +56,8 @@ class PostValidator
         $images = $media->filter(fn (Media $m) => $m->type === MediaType::Image);
         $videos = $media->filter(fn (Media $m) => $m->type === MediaType::Video);
 
+        $locked = $this->lockedIds($channels);
+
         foreach ($channels as $channel) {
             $limits = $this->limitsFor($channel);
             $platform = $channel->provider->name;
@@ -62,6 +66,10 @@ class PostValidator
 
             if (! $channel->isActive()) {
                 $errors['channel_ids'][] = "{$channel->name} needs to be reconnected before posting.";
+            }
+
+            if (in_array((int) $channel->id, $locked, true)) {
+                $errors['channel_ids'][] = $this->plans->channelLockedMessage($channel);
             }
 
             $length = self::length($text, $limits);
@@ -108,6 +116,27 @@ class PostValidator
         }
 
         return array_map(fn (array $messages) => array_values(array_unique($messages)), $errors);
+    }
+
+    /**
+     * Channels locked by their workspace's plan (PlanLimits).
+     *
+     * @param  Collection<int, Channel>  $channels
+     * @return array<int, int>
+     */
+    protected function lockedIds(Collection $channels): array
+    {
+        $ids = [];
+
+        foreach ($channels->pluck('workspace_id')->unique() as $workspaceId) {
+            $workspace = Workspace::find($workspaceId);
+
+            if ($workspace !== null) {
+                $ids = [...$ids, ...$this->plans->lockedChannelIds($workspace)];
+            }
+        }
+
+        return $ids;
     }
 
     public static function effectiveContent(string $content, ?string $override): string

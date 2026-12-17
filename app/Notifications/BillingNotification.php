@@ -21,6 +21,9 @@ class BillingNotification extends WorkspaceNotification
 
     public const UNKNOWN_PRICE = 'unknown_price';
 
+    /** Daily digest: scheduled posts failed because their channel is locked by the plan. */
+    public const CHANNELS_LOCKED = 'channels_locked';
+
     /**
      * @param  string|null  $date  ISO 8601: when the grace period / trial ends
      */
@@ -30,13 +33,14 @@ class BillingNotification extends WorkspaceNotification
         public string $kind,
         public ?string $date = null,
         public ?string $plan = null,
+        public ?int $count = null,
     ) {
         parent::__construct($workspaceId, $workspaceName);
     }
 
-    public static function for(Workspace $workspace, string $kind, ?string $date = null, ?string $plan = null): self
+    public static function for(Workspace $workspace, string $kind, ?string $date = null, ?string $plan = null, ?int $count = null): self
     {
-        return new self($workspace->id, $workspace->name, $kind, $date, $plan);
+        return new self($workspace->id, $workspace->name, $kind, $date, $plan, $count);
     }
 
     public function type(): NotificationType
@@ -51,6 +55,9 @@ class BillingNotification extends WorkspaceNotification
             self::DOWNGRADED => 'Your workspace is now on the Free plan',
             self::TRIAL_ENDING => 'Your trial ends soon',
             self::UNKNOWN_PRICE => 'We could not match your subscription to a plan',
+            self::CHANNELS_LOCKED => (int) $this->count === 1
+                ? '1 scheduled post failed: channel locked by plan'
+                : ((int) $this->count).' scheduled posts failed: channel locked by plan',
             default => 'Billing update',
         };
     }
@@ -62,8 +69,9 @@ class BillingNotification extends WorkspaceNotification
 
         return match ($this->kind) {
             self::PAYMENT_FAILED => "We couldn't charge your card. Your {$plan} plan stays until {$date}; update your payment method before then to keep it.",
-            self::DOWNGRADED => 'Your paid plan has ended. Posts, members and clients stay, but new invitations, Agent mode and scheduled reports follow the Free plan limits until you upgrade.',
+            self::DOWNGRADED => 'Your paid plan has ended. Posts, channels, members and clients stay, but new invitations, Agent mode and scheduled reports follow the Free plan limits, and channels beyond its limit are locked (their scheduled posts don\'t publish) until you upgrade.',
             self::TRIAL_ENDING => "Your {$plan} trial ends on {$date}. Choose a plan to keep its limits; otherwise the workspace moves to the Free plan.",
+            self::CHANNELS_LOCKED => 'Your plan allows fewer channels than this workspace has, so posts scheduled on the locked channels were not published. No data was removed. Upgrade, or choose which channels stay active on the billing page.',
             self::UNKNOWN_PRICE => 'Your subscription uses a price this app does not know, so the workspace is on the Free plan for now. Please contact support; no data was removed.',
             default => 'Open billing for details.',
         };

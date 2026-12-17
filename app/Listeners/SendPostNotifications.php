@@ -18,6 +18,7 @@ use App\Notifications\PostRejectedNotification;
 use App\Notifications\PostSubmittedForApprovalNotification;
 use App\Notifications\PublishNeedsAttentionNotification;
 use App\Services\Notifications\Recipients;
+use App\Services\Plans\PlanLimits;
 use App\Support\CurrentWorkspace;
 use App\Support\NotificationPreferences;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
@@ -113,8 +114,14 @@ class SendPostNotifications implements ShouldHandleEventsAfterCommit, ShouldQueu
         $post = $event->post;
 
         $this->current->runAs($post->workspace_id, function () use ($post, $event): void {
-            $errors = $post->targets()->with('channel')->get()
-                ->filter(fn ($t) => filled($t->error))
+            $failed = $post->targets()->with('channel')->get()->filter(fn ($t) => filled($t->error));
+
+            // Only channel locks: the billing owner's daily digest covers it.
+            if ($failed->isNotEmpty() && $failed->every(fn ($t) => $t->error === PlanLimits::CHANNEL_LOCKED_ERROR)) {
+                return;
+            }
+
+            $errors = $failed
                 ->map(fn ($t) => ($t->channel?->name ?? 'A channel').': '.$t->error)
                 ->take(3)
                 ->implode('; ');

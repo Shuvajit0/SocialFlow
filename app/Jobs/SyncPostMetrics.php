@@ -52,8 +52,9 @@ class SyncPostMetrics implements ShouldBeUnique, ShouldQueue
             $channel = $target->channel;
 
             if ($target->status !== PostTargetStatus::Published || $target->published_at === null
-                || $target->external_post_id === null || $channel === null || ! $channel->isActive()) {
-                return;
+                || $target->external_post_id === null || $channel === null || ! $channel->isActive()
+                || $channel->isLockedByPlan()) {
+                return; // Locked by the plan (queued before a downgrade): no read.
             }
 
             try {

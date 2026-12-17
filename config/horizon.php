@@ -46,6 +46,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Dashboard Access
+    |--------------------------------------------------------------------------
+    |
+    | Outside `local`, only signed-in users whose email is in this
+    | comma-separated list may open the dashboard (the viewHorizon gate in
+    | HorizonServiceProvider). Empty = nobody.
+    |
+    */
+
+    'admin_emails' => array_values(array_filter(array_map(
+        fn (string $email) => mb_strtolower(trim($email)),
+        explode(',', (string) env('HORIZON_ADMIN_EMAILS', '')),
+    ))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Horizon Redis Connection
     |--------------------------------------------------------------------------
     |

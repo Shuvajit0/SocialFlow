@@ -172,6 +172,7 @@ groups:
 | `SOCIAL_DRIVER` | `fake` until the platform apps pass review |
 | `META_APP_SECRET` | Meta app → Settings → Basic → App secret |
 | `SENTRY_LARAVEL_DSN`, `SENTRY_ENVIRONMENT` | From Sentry (step 11), `staging` |
+| `HORIZON_ADMIN_EMAILS` | Who may open `/horizon` (step 6), comma separated |
 
 After changing the environment, deploy again (the deploy script runs
 `php artisan optimize`, which caches the config).
@@ -204,9 +205,20 @@ The `redis` connection (`retry_after` 150 s) carries the short jobs; the
 agent. `tests/Feature/HorizonConfigTest.php` fails if a timeout ever reaches
 its connection's `retry_after`.
 
-The Horizon dashboard is at `/horizon`. Outside `local` it is closed to
-everyone until you add your email to the `viewHorizon` gate in
-`app/Providers/HorizonServiceProvider.php`.
+### Horizon dashboard access
+
+The dashboard is at `/horizon`. Outside `local` it is closed to everyone
+except the emails in **`HORIZON_ADMIN_EMAILS`** (comma separated; spaces and
+letter case are ignored), with no code change:
+
+```dotenv
+HORIZON_ADMIN_EMAILS=ops@example.com,dev@example.com
+```
+
+Each person must be signed in to SocialFlow with that email, and the email
+must be verified. Empty or unset means nobody can open it. After changing
+the variable, deploy again (or run `php artisan config:cache`) so the cached
+config picks it up.
 
 ## 7. Scheduler
 
@@ -383,5 +395,6 @@ connected, and answers with a confirmation code and a status page URL
 | Images missing in the browser | R2 CORS, `R2_ENDPOINT` (the CSP is built from it) |
 | Live bell not updating | Reverb daemon, the Nginx snippet, `VITE_REVERB_*` at build time |
 | PDF reports fail | `curl http://127.0.0.1:3000/health` on the server; `docker logs` |
+| `/horizon` is 403 | Your email is not in `HORIZON_ADMIN_EMAILS`, is not verified, or the config cache is stale |
 | Mail not arriving | Postmark activity log, the DKIM/Return-Path DNS records |
 | Redirect loop behind Cloudflare | Set `TRUSTED_PROXIES` and use SSL mode *Full (strict)* |

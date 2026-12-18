@@ -4,6 +4,7 @@ use App\Enums\SocialProvider;
 use App\Services\Social\FakeProvider;
 use App\Support\PageLayouts;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\ForbiddenCopy;
 
 /**
  * Made-up social proof the public pages must never show (testimonials,
@@ -25,10 +26,15 @@ function socialProofIn(string $text): array
  */
 function publicPageSources(): string
 {
-    return implode("\n", array_map(
-        fn (string $file) => (string) file_get_contents(resource_path("js/{$file}")),
-        ['pages/welcome.tsx', 'pages/pricing.tsx', 'layouts/public-layout.tsx'],
-    ));
+    $files = [
+        resource_path('js/pages/welcome.tsx'),
+        resource_path('js/pages/pricing.tsx'),
+        resource_path('js/layouts/public-layout.tsx'),
+        resource_path('js/layouts/legal-layout.tsx'),
+        ...glob(resource_path('js/components/marketing/*.tsx')),
+    ];
+
+    return implode("\n", array_map(fn (string $file) => (string) file_get_contents($file), $files));
 }
 
 it('renders the landing page with SEO props, FAQ and trial', function () {
@@ -141,6 +147,49 @@ it('shows no made-up social proof on the landing and pricing pages', function ()
     expect(socialProofIn($this->get('/')->getContent()))->toBe([])
         ->and(socialProofIn($this->get('/pricing')->getContent()))->toBe([])
         ->and(socialProofIn(publicPageSources()))->toBe([]);
+});
+
+it('scans the marketing components too', function () {
+    expect(glob(resource_path('js/components/marketing/*.tsx')))->not->toBeEmpty()
+        ->and(publicPageSources())->toContain('HeroWeekDemo');
+});
+
+it('shows none of the mockup product\'s name or features on the public pages', function () {
+    expect(ForbiddenCopy::inPublicCopy($this->get('/')->getContent()))->toBe([])
+        ->and(ForbiddenCopy::inPublicCopy($this->get('/pricing')->getContent()))->toBe([])
+        ->and(ForbiddenCopy::inPublicCopy(publicPageSources()))->toBe([]);
+});
+
+it('matches the forbidden public words as whole words, in any case', function () {
+    expect(ForbiddenCopy::inPublicCopy('Sign in with a Magic Link'))->toBe(['magic link'])
+        ->and(ForbiddenCopy::inPublicCopy('<h2>Automations</h2>'))->toBe(['automations'])
+        ->and(ForbiddenCopy::inPublicCopy('Follow us on'))->toBe(['follow us'])
+        ->and(ForbiddenCopy::inPublicCopy('Evergreen posts, a Shared Inbox and Spreadsheet import'))
+        ->toBe(['evergreen', 'shared inbox', 'spreadsheet'])
+        ->and(ForbiddenCopy::inPublicCopy('automation and automated publishing'))->toBe([]);
+
+    foreach (ForbiddenCopy::CODE_WORDS as $word) {
+        expect(ForbiddenCopy::PUBLIC_WORDS)->toContain($word)
+            ->and(ForbiddenCopy::inPublicCopy('© 2026 '.ucfirst($word)))->toBe([$word]);
+    }
+});
+
+it('shares the support email for the footer only when it is configured', function (?string $email) {
+    config(['app.support_email' => $email]);
+
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('supportEmail', $email));
+})->with([null, 'help@socialflow.test']);
+
+it('shows the support line only with an address', function () {
+    $footer = (string) file_get_contents(resource_path('js/components/marketing/site-footer.tsx'));
+
+    expect($footer)->toContain('{supportEmail && (')
+        ->and($footer)->toContain('mailto:${supportEmail}');
+});
+
+it('reads the support email from SUPPORT_EMAIL, empty meaning none', function () {
+    expect((string) file_get_contents(config_path('app.php')))
+        ->toContain("'support_email' => env('SUPPORT_EMAIL') ?: null");
 });
 
 it('names no platform while the fake driver is on', function () {

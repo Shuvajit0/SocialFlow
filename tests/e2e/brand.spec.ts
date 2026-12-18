@@ -15,6 +15,9 @@ async function markSpreads(page: Page): Promise<number[]> {
     const spreads: number[] = [];
 
     for (const mark of await marks.all()) {
+        // The footer mark sits below the fold; the clip below is in
+        // viewport coordinates.
+        await mark.scrollIntoViewIfNeeded();
         // The centre only, where the letters are: a tile's rounded corners
         // let the page behind show through and fake a spread.
         const box = (await mark.boundingBox())!;

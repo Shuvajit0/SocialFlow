@@ -12,6 +12,8 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            /** config('app.support_email'); null hides it in the footer. */
+            supportEmail: string | null;
             /** UI locale (App\\Http\\Middleware\\SetLocale). */
             locale: string;
             /** UI strings keyed by their English text; {} for English. */

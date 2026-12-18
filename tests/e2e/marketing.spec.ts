@@ -14,6 +14,9 @@ const COMMITTED = [
     'landing-dark-desktop',
     'landing-dark-mobile',
     'pricing',
+    'pricing-mobile',
+    'pricing-dark-desktop',
+    'legal-desktop',
 ];
 
 async function shoot(page: Page, name: string): Promise<void> {
@@ -83,19 +86,38 @@ test('the landing page loads with its sections, FAQ and legal links', async ({
         'href',
         /\/register$/,
     );
-    for (const id of ['features', 'how-it-works', 'faq']) {
+    for (const id of ['features', 'how-it-works', 'questions']) {
         await expect(page.locator(`#${id}`)).toBeVisible();
     }
 
-    // Fake driver: no platform is named.
-    await expect(page.getByTestId('platforms')).not.toContainText(
+    // Fake driver: the demo's channels are example accounts, no network.
+    await expect(page.getByTestId('demo-channels')).not.toContainText(
         /Facebook|Instagram|LinkedIn|TikTok|YouTube|Pinterest/,
     );
 
-    // FAQ: native <details>, no JS needed.
-    const first = page.locator('#faq details').first();
-    await first.locator('summary').click();
-    await expect(first).toHaveAttribute('open', '');
+    // The demo: the Agent fills the empty slots with drafts, then clears them.
+    const status = page.locator('[aria-live="polite"]').first();
+    await expect(status).toContainText('slots still empty');
+    await page.getByTestId('demo-fill').click();
+    await expect(status).toContainText('wait for your approval');
+    await page
+        .getByTestId('demo-channels')
+        .getByRole('button', { name: 'Shop' })
+        .click();
+    await expect(
+        page.getByTestId('demo-channels').getByRole('button', { name: 'Shop' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('demo-fill').click();
+    await page
+        .getByTestId('demo-channels')
+        .getByRole('button', { name: 'All' })
+        .click();
+
+    // Questions: native <details>, the first one open, no JS needed.
+    const questions = page.locator('#questions details');
+    await expect(questions.first()).toHaveAttribute('open', '');
+    await questions.nth(1).locator('summary').click();
+    await expect(questions.nth(1)).toHaveAttribute('open', '');
 
     await expect(
         page.getByTestId('legal-links').getByRole('link', {
@@ -120,18 +142,36 @@ test('the landing page loads with its sections, FAQ and legal links', async ({
     await expect(logo).toBeVisible();
     await expect(logo.locator('path')).toHaveCount(2);
 
-    // Desktop: the last row of 2 feature cards sits centered under the 3 above.
-    const grid = await page.getByTestId('feature-grid').boundingBox();
-    const cards = page.getByTestId('feature-grid').locator('> li');
-    const count = await cards.count();
-    expect(count % 3).toBe(2);
-    const left = await cards.nth(count - 2).boundingBox();
-    const right = await cards.nth(count - 1).boundingBox();
-    expect(left!.y).toBe(right!.y);
-    const rowCenter = (left!.x + right!.x + right!.width) / 2;
+    // The self-hosted display and body faces are in use.
     expect(
-        Math.abs(rowCenter - (grid!.x + grid!.width / 2)),
-    ).toBeLessThanOrEqual(2);
+        await page.evaluate(() =>
+            [...document.fonts]
+                .filter((f) => f.status === 'loaded')
+                .map((f) => f.family),
+        ),
+    ).toEqual(
+        expect.arrayContaining([
+            expect.stringContaining('Bricolage Grotesque'),
+            expect.stringContaining('Instrument Sans'),
+        ]),
+    );
+    expect(
+        await page
+            .locator('h1')
+            .evaluate((h) => getComputedStyle(h).fontFamily),
+    ).toContain('Bricolage Grotesque');
+
+    // No Google Fonts request: the fonts are served from our own origin.
+    const fontHosts = await page.evaluate(() =>
+        performance
+            .getEntriesByType('resource')
+            .map((e) => new URL(e.name).host)
+            .filter((h) => h.includes('google')),
+    );
+    expect(fontHosts).toEqual([]);
+
+    // The footer's "Follow us" column is not there; support email only when set.
+    await expect(page.locator('footer')).not.toContainText('Follow us');
 
     expect(errors).toEqual([]);
     await shoot(page, 'landing-desktop');
@@ -227,6 +267,42 @@ test.describe('mobile', () => {
 
         await shoot(page, 'pricing-mobile');
     });
+});
+
+test('the pricing email box opens sign-up with the address filled in', async ({
+    page,
+}) => {
+    await page.goto('/pricing');
+    const form = page.getByTestId('start-email-form');
+    const input = form.getByLabel('Work email');
+
+    await input.fill('not-an-email');
+    await form.getByRole('button', { name: 'Start free' }).click();
+    await expect(form).toContainText('That address looks incomplete');
+    await expect(page).toHaveURL(/\/pricing/);
+
+    await input.fill('ana@example.com');
+    await form.getByRole('button', { name: 'Start free' }).click();
+    await expect(page).toHaveURL(/\/register\?email=ana%40example\.com$/);
+    await expect(page.getByLabel('Email address')).toHaveValue(
+        'ana@example.com',
+    );
+});
+
+test('pricing and legal pages in their new look, light and dark', async ({
+    page,
+}) => {
+    await page.goto('/privacy');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Privacy Policy',
+    );
+    await expect(page.getByTestId('legal-review-note')).toBeVisible();
+    await shoot(page, 'legal-desktop');
+
+    await page.addInitScript(() => localStorage.setItem('appearance', 'dark'));
+    await page.goto('/pricing');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await shoot(page, 'pricing-dark-desktop');
 });
 
 test('pricing shows the configured prices and switches to yearly', async ({

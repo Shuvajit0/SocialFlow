@@ -46,6 +46,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            // Public footer contact; null hides the line.
+            'supportEmail' => config('app.support_email') ?: null,
             // UI strings (resources/js/lib/i18n.ts): {} for the fallback locale,
             // whose keys are the English text itself.
             'locale' => app()->getLocale(),

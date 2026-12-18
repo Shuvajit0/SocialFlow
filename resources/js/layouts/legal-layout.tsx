@@ -1,7 +1,8 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { AppLogoMark } from '@/components/app-logo-icon';
 import { CookieNotice } from '@/components/legal/cookie-notice';
+import { SiteFooter } from '@/components/marketing/site-footer';
+import { SiteHeader } from '@/components/marketing/site-header';
 import { SeoHead } from '@/components/seo-head';
 import type { Seo } from '@/types/marketing';
 
@@ -28,40 +29,46 @@ export default function LegalLayout({
     updated: string;
     children: ReactNode;
 }) {
-    const { seo } = usePage<{ seo?: Seo }>().props;
+    const { props, url } = usePage<{ seo?: Seo }>();
+    const { seo } = props;
 
     return (
         <>
             {seo ? <SeoHead seo={seo} /> : <Head title={title} />}
-            <div className="min-h-screen bg-background text-foreground">
-                <header className="border-b">
-                    <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">
-                        <Link
-                            href="/"
-                            className="flex items-center gap-2 font-semibold"
-                        >
-                            <AppLogoMark className="size-6" />
-                            SocialFlow
-                        </Link>
-                        <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                            {LEGAL_LINKS.map((link) => (
+            <div className="site flex min-h-screen flex-col bg-background font-sans text-body text-foreground">
+                <a
+                    href="#main"
+                    className="sr-only rounded-lg bg-card px-4 py-2.5 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+                >
+                    Skip to content
+                </a>
+                <SiteHeader />
+
+                <main
+                    id="main"
+                    className="container-page flex-1 pt-[clamp(36px,5vw,64px)] pb-section"
+                >
+                    <nav aria-label="Legal" className="flex flex-wrap gap-2">
+                        {LEGAL_LINKS.map((link) => {
+                            const current = url === link.href;
+
+                            return (
                                 <Link
                                     key={link.href}
                                     href={link.href}
-                                    className="hover:text-foreground"
+                                    aria-current={current ? 'page' : undefined}
+                                    className={`inline-flex min-h-11 items-center rounded-lg border-[1.5px] border-foreground px-4 text-small font-semibold no-underline ${current ? 'bg-foreground text-card' : 'bg-card'}`}
                                 >
                                     {link.label}
                                 </Link>
-                            ))}
-                        </nav>
-                    </div>
-                </header>
+                            );
+                        })}
+                    </nav>
 
-                <main className="mx-auto max-w-3xl px-6 py-10">
                     <div
                         role="note"
                         data-testid="legal-review-note"
-                        className="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                        className="mt-8 max-w-[820px] rounded-xl bg-yellow p-5 text-ui text-navy"
                     >
                         <strong>Template, not legal advice.</strong> This page
                         must be reviewed by a lawyer before launch. Replace
@@ -69,21 +76,22 @@ export default function LegalLayout({
                         details.
                     </div>
 
-                    <article className="legal space-y-4 text-sm leading-6 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:font-medium [&_li]:ml-5 [&_li]:list-disc [&_table]:w-full [&_td]:border [&_td]:p-2 [&_td]:align-top [&_th]:border [&_th]:p-2 [&_th]:text-left">
-                        <h1 className="text-2xl font-semibold">{title}</h1>
+                    <article className="legal mt-6 max-w-[820px] space-y-4 rounded-xl bg-card p-[clamp(24px,4vw,48px)] text-ui [&_a]:underline [&_a]:underline-offset-[5px] [&_h2]:mt-10 [&_h2]:font-display [&_h2]:text-[26px] [&_h2]:leading-[1.15] [&_h2]:font-extrabold [&_h2]:tracking-[-0.02em] [&_h3]:mt-6 [&_h3]:font-bold [&_li]:ml-5 [&_li]:list-disc [&_table]:w-full [&_table]:text-small [&_td]:border-b-[1.5px] [&_td]:border-border [&_td]:p-2.5 [&_td]:align-top [&_td]:[overflow-wrap:anywhere] max-sm:[&_td]:p-1.5 [&_th]:border-b-2 [&_th]:border-foreground [&_th]:p-2.5 [&_th]:text-left [&_th]:[overflow-wrap:anywhere] max-sm:[&_th]:p-1.5">
+                        <h1 className="font-display text-[clamp(36px,5vw,56px)] leading-[1] font-extrabold tracking-[-0.03em] text-balance">
+                            {title}
+                        </h1>
                         <p className="text-muted-foreground">
                             Last updated: {updated}
                         </p>
                         {children}
+                        <p className="border-t-[1.5px] border-border pt-4 text-small text-muted-foreground">
+                            © {COMPANY}. SocialFlow is operated by {COMPANY},{' '}
+                            {ADDRESS}. Contact: {EMAIL}.
+                        </p>
                     </article>
                 </main>
 
-                <footer className="border-t">
-                    <div className="mx-auto max-w-3xl px-6 py-6 text-xs text-muted-foreground">
-                        © {COMPANY}. SocialFlow is operated by {COMPANY},{' '}
-                        {ADDRESS}. Contact: {EMAIL}.
-                    </div>
-                </footer>
+                <SiteFooter />
             </div>
             <CookieNotice />
         </>

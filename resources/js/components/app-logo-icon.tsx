@@ -29,14 +29,19 @@ export default function AppLogoIcon(props: SVGAttributes<SVGElement>) {
 }
 
 /**
- * The full lettermark: letters on a rounded tile, near-black in light mode
- * and inverted in dark mode (app sidebar and header, auth, legal and public
- * pages).
+ * The full lettermark: letters on a rounded tile. On light surfaces a navy
+ * tile with a white S and a coral F; on dark surfaces (dark mode, or
+ * `onDark` for the always-navy footer) a sky tile with a navy S and a blue F.
  */
 export function AppLogoMark({
     className,
+    onDark = false,
     ...props
-}: SVGAttributes<SVGElement>) {
+}: SVGAttributes<SVGElement> & { onDark?: boolean }) {
+    const tile = onDark ? 'fill-sky' : 'fill-navy dark:fill-sky';
+    const s = onDark ? 'stroke-navy' : 'stroke-white dark:stroke-navy';
+    const f = onDark ? 'stroke-blue' : 'stroke-coral dark:stroke-blue';
+
     return (
         <svg
             viewBox="0 0 32 32"
@@ -47,20 +52,14 @@ export function AppLogoMark({
             className={className}
             {...props}
         >
-            <rect
-                width="32"
-                height="32"
-                rx="7"
-                className="fill-neutral-950 dark:fill-neutral-50"
-            />
+            <rect width="32" height="32" rx="7" className={tile} />
             <g
-                className="stroke-neutral-50 dark:stroke-neutral-950"
                 strokeWidth={MARK_STROKE}
                 strokeLinecap="round"
                 strokeLinejoin="round"
             >
-                <path d={MARK_S} />
-                <path d={MARK_F} />
+                <path d={MARK_S} className={s} />
+                <path d={MARK_F} className={f} />
             </g>
         </svg>
     );

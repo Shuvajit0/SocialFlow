@@ -1,6 +1,6 @@
 /**
  * Lighthouse for the public pages (/ and /pricing), mobile and desktop.
- * Fails (exit 1) when performance or accessibility is under 90.
+ * Fails (exit 1) when performance is under 90 or accessibility under 100.
  *
  *   npm run build && npm run lighthouse
  *
@@ -21,7 +21,7 @@ const APP_PORT = 8125;
 const PROXY_PORT = 8126;
 const PAGES = ['/', '/pricing'];
 const PRESETS = ['mobile', 'desktop'];
-const MIN = { performance: 90, accessibility: 90 };
+const MIN = { performance: 90, accessibility: 100 };
 const OUT = 'test-results/lighthouse';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -161,8 +161,8 @@ try {
     console.table(rows);
     console.log(
         failed
-            ? `FAIL: performance and accessibility must be >= 90.`
-            : `OK: performance and accessibility >= 90. Reports in ${OUT}/.`,
+            ? `FAIL: performance must be >= ${MIN.performance} and accessibility ${MIN.accessibility}.`
+            : `OK: performance >= ${MIN.performance}, accessibility ${MIN.accessibility}. Reports in ${OUT}/.`,
     );
 } catch (e) {
     console.error(e instanceof Error ? e.message : e);

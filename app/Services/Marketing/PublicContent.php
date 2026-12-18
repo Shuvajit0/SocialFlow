@@ -103,7 +103,7 @@ class PublicContent
             ],
             [
                 'question' => __('How do I pay?'),
-                'answer' => __('Payments go through Stripe. Cards, invoices and tax IDs are managed in the Stripe customer portal.'),
+                'answer' => __('Pay by card through a secure checkout. Taxes may apply depending on your country.'),
             ],
         ];
     }

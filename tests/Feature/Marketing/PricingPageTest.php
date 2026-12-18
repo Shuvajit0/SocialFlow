@@ -128,3 +128,19 @@ it('has a pricing FAQ in JSON-LD', function () {
     expect($html)->toContain('"@type":"FAQPage"')
         ->and($html)->not->toContain('aggregateRating');
 });
+
+it('answers "How do I pay?" without naming a payment provider', function () {
+    $response = $this->get('/pricing')->assertOk();
+
+    $faq = collect($response->viewData('page')['props']['faq'])->firstWhere('question', 'How do I pay?');
+    expect($faq['answer'])->toBe('Pay by card through a secure checkout. Taxes may apply depending on your country.');
+
+    // The provider isn't final: no name in the page, its props or its source.
+    $html = $response->getContent();
+    $source = (string) file_get_contents(resource_path('js/pages/pricing.tsx'));
+
+    foreach (['Stripe', 'Paddle', 'PayPal', 'Lemon Squeezy', 'Braintree'] as $provider) {
+        expect($html)->not->toContain($provider)
+            ->and($source)->not->toContain($provider);
+    }
+});

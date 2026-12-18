@@ -241,7 +241,12 @@ export default function Welcome({ seo, faq, platforms, trial }: Props) {
                         )}
                     </p>
                 </div>
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {/* Desktop: 3 per row on a 6-column grid, so a last row of 2
+                    (the second-to-last card starting a row) can sit centered. */}
+                <ul
+                    className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:[&>li]:col-span-2 lg:[&>li:nth-child(3n+1):nth-last-child(2)]:col-start-2"
+                    data-testid="feature-grid"
+                >
                     <Feature
                         icon={CalendarDays}
                         title={t('Scheduling and calendar')}

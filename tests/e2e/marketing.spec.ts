@@ -8,7 +8,13 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 /** Committed copies for the PR and docs (only these; the rest stay local). */
 const DOCS = 'docs/screenshots';
-const COMMITTED = ['landing-desktop', 'landing-mobile', 'pricing'];
+const COMMITTED = [
+    'landing-desktop',
+    'landing-mobile',
+    'landing-dark-desktop',
+    'landing-dark-mobile',
+    'pricing',
+];
 
 async function shoot(page: Page, name: string): Promise<void> {
     // The cookie notice covers the bottom of the page: close it first.
@@ -109,6 +115,24 @@ test('the landing page loads with its sections, FAQ and legal links', async ({
         );
     expect(scripts.join(' ')).not.toMatch(/recharts|pusher|echo|app-layout/i);
 
+    // Our own "SF" lettermark in the header, no third-party logo.
+    const logo = page.locator('header').getByTestId('app-logo');
+    await expect(logo).toBeVisible();
+    await expect(logo.locator('path')).toHaveCount(2);
+
+    // Desktop: the last row of 2 feature cards sits centered under the 3 above.
+    const grid = await page.getByTestId('feature-grid').boundingBox();
+    const cards = page.getByTestId('feature-grid').locator('> li');
+    const count = await cards.count();
+    expect(count % 3).toBe(2);
+    const left = await cards.nth(count - 2).boundingBox();
+    const right = await cards.nth(count - 1).boundingBox();
+    expect(left!.y).toBe(right!.y);
+    const rowCenter = (left!.x + right!.x + right!.width) / 2;
+    expect(
+        Math.abs(rowCenter - (grid!.x + grid!.width / 2)),
+    ).toBeLessThanOrEqual(2);
+
     expect(errors).toEqual([]);
     await shoot(page, 'landing-desktop');
 });
@@ -146,7 +170,7 @@ test('the theme toggle switches between light, dark and system', async ({
         await toggle.click();
     }
 
-    await shoot(page, 'landing-dark');
+    await shoot(page, 'landing-dark-desktop');
     await page.evaluate(() => localStorage.removeItem('appearance'));
 });
 
@@ -171,6 +195,21 @@ test.describe('mobile', () => {
         expect(overflow).toBeLessThanOrEqual(0);
 
         await shoot(page, 'landing-mobile');
+    });
+
+    test('the landing page in dark mode on a phone', async ({ page }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('appearance', 'dark'),
+        );
+        await page.goto('/');
+
+        await expect(page.locator('html')).toHaveClass(/dark/);
+        await expect(page.getByTestId('theme-toggle')).toHaveAttribute(
+            'data-appearance',
+            'dark',
+        );
+
+        await shoot(page, 'landing-dark-mobile');
     });
 
     test('the pricing table scrolls inside its box on a phone', async ({

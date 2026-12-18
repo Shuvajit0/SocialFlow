@@ -64,7 +64,7 @@
                 <meta name="twitter:description" content="{{ $seo['twitter']['description'] }}" data-inertia="twitter:description">
                 <meta name="twitter:image" content="{{ $seo['twitter']['image'] }}" data-inertia="twitter:image">
             @else
-                <title>{{ config('app.name', 'Laravel') }}</title>
+                <title>{{ config('app.name', 'SocialFlow') }}</title>
             @endif
         </x-inertia::head>
         @if (! empty($jsonLd))

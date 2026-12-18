@@ -82,6 +82,13 @@ return [
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
+    /*
+    | Locales the UI can be shown in (App\Http\Middleware\SetLocale). Strings
+    | are keyed by their English text (`__()` in PHP, `t()` in React); a new
+    | language only needs lang/{locale}.json and its code here.
+    */
+    'locales' => array_values(array_filter(explode(',', (string) env('APP_LOCALES', 'en')))),
+
     'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
 
     /*

@@ -9,13 +9,14 @@ import {
 } from '@dnd-kit/core';
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import PostController from '@/actions/App/Http/Controllers/PostController';
 import { MonthGrid, WeekGrid } from '@/components/calendar/grids';
 import type { DropId } from '@/components/calendar/grids';
 import { PostChipBody } from '@/components/calendar/post-chip';
+import { EmptyState } from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -27,7 +28,9 @@ import {
     monthTitle,
     shortDate,
 } from '@/lib/calendar-dates';
+import { useTranslation } from '@/lib/i18n';
 import { calendar } from '@/routes';
+import { index as channelsIndex } from '@/routes/channels';
 import type { CalendarPost } from '@/types/posts';
 
 type View = 'month' | 'week';
@@ -39,6 +42,8 @@ export default function Calendar({
     range,
     timezone,
     posts,
+    hasScheduled,
+    hasChannels,
     canEdit,
     status,
 }: {
@@ -48,9 +53,13 @@ export default function Calendar({
     range: { start: string; end: string };
     timezone: string;
     posts: CalendarPost[];
+    /** Any scheduled post at all (not only in this range). */
+    hasScheduled: boolean;
+    hasChannels: boolean;
     canEdit: boolean;
     status?: string;
 }) {
+    const { t } = useTranslation();
     const [active, setActive] = useState<CalendarPost | null>(null);
     // Optimistic moves: the chip shows in the drop cell right away, until the
     // server's posts arrive (or the move fails and is rolled back).
@@ -171,6 +180,41 @@ export default function Calendar({
                     >
                         {status}
                     </p>
+                )}
+
+                {!hasScheduled && (
+                    <EmptyState
+                        icon={CalendarDays}
+                        testId="calendar-empty"
+                        className="py-8"
+                        title={t('Nothing scheduled yet')}
+                        description={
+                            !canEdit
+                                ? t(
+                                      'Scheduled posts appear on this calendar as soon as your team plans them.',
+                                  )
+                                : hasChannels
+                                  ? t(
+                                        'Write a post and pick a date, or click any day below to start one there. Drag posts later to move them.',
+                                    )
+                                  : t(
+                                        'Connect a social channel first; then write a post and pick a date, or click any day below.',
+                                    )
+                        }
+                        action={
+                            !canEdit
+                                ? null
+                                : hasChannels
+                                  ? {
+                                        label: t('Schedule a post'),
+                                        href: PostController.create.url(),
+                                    }
+                                  : {
+                                        label: t('Connect a channel'),
+                                        href: channelsIndex.url(),
+                                    }
+                        }
+                    />
                 )}
 
                 <div className="flex flex-wrap items-center gap-2">

@@ -8,6 +8,7 @@ use App\Models\PostTarget;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Ai\AiCredits;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Throwable;
@@ -17,6 +18,12 @@ use Throwable;
  */
 class AdminStats
 {
+    /** Days a new workspace has to connect a channel and create a post. */
+    public const ACTIVATION_WINDOW_DAYS = 7;
+
+    /** How many days of sign-ups (before the last full window) the rate covers. */
+    public const ACTIVATION_COHORT_DAYS = 30;
+
     public function __construct(protected AiCredits $credits) {}
 
     /**
@@ -65,6 +72,70 @@ class AdminStats
                 'bonus' => (int) DB::table('ai_credit_balances')->whereDate('period_start', $this->credits->periodStart()->toDateString())->sum('text_credits_bonus'),
             ],
             'queues' => $this->queues(),
+            'activation' => $this->activation(),
+        ];
+    }
+
+    /**
+     * Activation: of the workspaces created ACTIVATION_COHORT_DAYS before the
+     * last full window (so each had all ACTIVATION_WINDOW_DAYS days), the
+     * share that connected a channel and created a post within that window
+     * of being created. Uses the first channel / post still stored, so a
+     * deleted channel or post can make this a little low.
+     *
+     * @return array{window_days: int, cohort_days: int, cohort: int, channel: int, post: int, activated: int, rate: float|null, channel_rate: float|null, post_rate: float|null}
+     */
+    public function activation(): array
+    {
+        $window = self::ACTIVATION_WINDOW_DAYS;
+        $cohortDays = self::ACTIVATION_COHORT_DAYS;
+        $until = now()->subDays($window);
+        $from = $until->copy()->subDays($cohortDays);
+
+        $workspaces = Workspace::query()
+            ->where('created_at', '>=', $from)
+            ->where('created_at', '<', $until)
+            ->pluck('created_at', 'id');
+
+        $ids = $workspaces->keys()->all();
+
+        // One grouped min() per table, compared in PHP: the same on sqlite and Postgres.
+        $firstChannel = $ids === [] ? collect() : DB::table('channels')
+            ->whereIn('workspace_id', $ids)
+            ->groupBy('workspace_id')
+            ->selectRaw('workspace_id, min(created_at) as first_at')
+            ->pluck('first_at', 'workspace_id');
+        $firstPost = $ids === [] ? collect() : DB::table('posts')
+            ->whereIn('workspace_id', $ids)
+            ->groupBy('workspace_id')
+            ->selectRaw('workspace_id, min(created_at) as first_at')
+            ->pluck('first_at', 'workspace_id');
+
+        $channel = $post = $activated = 0;
+
+        foreach ($workspaces as $id => $createdAt) {
+            $deadline = Carbon::parse($createdAt)->addDays($window);
+            $hasChannel = isset($firstChannel[$id]) && Carbon::parse($firstChannel[$id])->lessThanOrEqualTo($deadline);
+            $hasPost = isset($firstPost[$id]) && Carbon::parse($firstPost[$id])->lessThanOrEqualTo($deadline);
+
+            $channel += (int) $hasChannel;
+            $post += (int) $hasPost;
+            $activated += (int) ($hasChannel && $hasPost);
+        }
+
+        $cohort = $workspaces->count();
+        $rate = fn (int $n): ?float => $cohort === 0 ? null : round($n * 100 / $cohort, 1);
+
+        return [
+            'window_days' => $window,
+            'cohort_days' => $cohortDays,
+            'cohort' => $cohort,
+            'channel' => $channel,
+            'post' => $post,
+            'activated' => $activated,
+            'rate' => $rate($activated),
+            'channel_rate' => $rate($channel),
+            'post_rate' => $rate($post),
         ];
     }
 

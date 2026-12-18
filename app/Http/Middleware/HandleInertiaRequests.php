@@ -8,6 +8,7 @@ use App\Models\Workspace;
 use App\Services\Admin\Impersonation;
 use App\Services\Notifications\NotificationSummary;
 use App\Support\CurrentWorkspace;
+use App\Support\Translations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
@@ -45,6 +46,10 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            // UI strings (resources/js/lib/i18n.ts): {} for the fallback locale,
+            // whose keys are the English text itself.
+            'locale' => app()->getLocale(),
+            'translations' => fn () => Translations::for(app()->getLocale()) ?: new \ArrayObject,
             'auth' => [
                 'user' => $request->user(),
             ],

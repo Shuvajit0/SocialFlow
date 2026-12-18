@@ -37,3 +37,11 @@ it('accepts an absolute path inside storage/e2e', function () {
     expect(E2eGuard::reason('e2e', ['driver' => 'sqlite', 'database' => storage_path('e2e/e2e.sqlite')]))->toBeNull()
         ->and(E2eGuard::reason('e2e', ['driver' => 'sqlite', 'database' => storage_path('e2e/sub/e2e.sqlite')]))->not->toBeNull();
 });
+
+it('refuses e2e:verification-url outside the e2e environment', function () {
+    $user = User::factory()->unverified()->create();
+
+    $this->artisan('e2e:verification-url', ['email' => $user->email])
+        ->expectsOutputToContain('Refusing to run e2e setup')
+        ->assertFailed();
+});

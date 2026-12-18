@@ -104,6 +104,8 @@ class PostController extends Controller
             ])->values(),
             'channels' => Channel::query()->orderBy('name')->get(['id', 'provider', 'name']),
             'channel' => $channelId,
+            // Empty state: "write your first post" vs. "nothing matches".
+            'hasAnyPosts' => Post::query()->visibleTo($role)->exists(),
             'canEdit' => $this->canEditContent($request),
             'status' => $request->session()->get('status'),
         ]);

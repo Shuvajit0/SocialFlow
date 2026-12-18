@@ -1,0 +1,253 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { devices, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { SCREENSHOTS } from './helpers';
+
+// Public pages: no session.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+/** Committed copies for the PR and docs (only these; the rest stay local). */
+const DOCS = 'docs/screenshots';
+const COMMITTED = ['landing-desktop', 'landing-mobile', 'pricing'];
+
+async function shoot(page: Page, name: string): Promise<void> {
+    // The cookie notice covers the bottom of the page: close it first.
+    const notice = page.getByTestId('cookie-notice');
+
+    if (await notice.isVisible()) {
+        await notice.getByRole('button').click();
+        await expect(notice).toBeHidden();
+    }
+
+    // A full-page shot keeps the sticky header where the page is scrolled to.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForFunction(() => window.scrollY === 0);
+
+    await page.screenshot({
+        path: `${SCREENSHOTS}/${name}.png`,
+        fullPage: true,
+    });
+
+    if (COMMITTED.includes(name)) {
+        mkdirSync(DOCS, { recursive: true });
+        copyFileSync(`${SCREENSHOTS}/${name}.png`, `${DOCS}/${name}.png`);
+    }
+}
+
+type PricingProps = {
+    currency: string;
+    plans: Array<{
+        key: string;
+        prices: {
+            monthly: { amount: number | null } | null;
+            yearly: { amount: number | null; per_month?: number } | null;
+        };
+    }>;
+};
+
+/** The props the server rendered (config/billing.php through PlanCatalog). */
+async function pageProps<T>(page: Page): Promise<T> {
+    const json = await page.locator('script[data-page="app"]').textContent();
+
+    return JSON.parse(json ?? '{}').props as T;
+}
+
+function money(minor: number, currency: string): string {
+    return new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency: currency.toUpperCase(),
+        minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
+        maximumFractionDigits: 2,
+    }).format(minor / 100);
+}
+
+test('the landing page loads with its sections, FAQ and legal links', async ({
+    page,
+}) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+    const response = await page.goto('/');
+    expect(response?.status()).toBe(200);
+
+    await expect(page).toHaveTitle(/SocialFlow/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByTestId('hero-cta')).toHaveAttribute(
+        'href',
+        /\/register$/,
+    );
+    for (const id of ['features', 'how-it-works', 'faq']) {
+        await expect(page.locator(`#${id}`)).toBeVisible();
+    }
+
+    // Fake driver: no platform is named.
+    await expect(page.getByTestId('platforms')).not.toContainText(
+        /Facebook|Instagram|LinkedIn|TikTok|YouTube|Pinterest/,
+    );
+
+    // FAQ: native <details>, no JS needed.
+    const first = page.locator('#faq details').first();
+    await first.locator('summary').click();
+    await expect(first).toHaveAttribute('open', '');
+
+    await expect(
+        page.getByTestId('legal-links').getByRole('link', {
+            name: 'Privacy Policy',
+        }),
+    ).toBeVisible();
+
+    // Light: no chart library, no realtime client on the landing page.
+    const scripts = await page
+        .locator('link[rel="modulepreload"], script[src]')
+        .evaluateAll((els) =>
+            els.map(
+                (el) =>
+                    (el as HTMLLinkElement).href ||
+                    (el as HTMLScriptElement).src,
+            ),
+        );
+    expect(scripts.join(' ')).not.toMatch(/recharts|pusher|echo|app-layout/i);
+
+    expect(errors).toEqual([]);
+    await shoot(page, 'landing-desktop');
+});
+
+test('the theme toggle switches between light, dark and system', async ({
+    page,
+}) => {
+    await page.goto('/');
+    await page.evaluate(() => localStorage.removeItem('appearance'));
+    await page.reload();
+
+    const toggle = page.getByTestId('theme-toggle');
+    const html = page.locator('html');
+    const start = await toggle.getAttribute('data-appearance');
+
+    const seen = new Set<string>([start ?? '']);
+    for (let i = 0; i < 3; i++) {
+        await toggle.click();
+        const mode = (await toggle.getAttribute('data-appearance')) ?? '';
+        seen.add(mode);
+
+        if (mode === 'dark') {
+            await expect(html).toHaveClass(/dark/);
+        }
+
+        if (mode === 'light') {
+            await expect(html).not.toHaveClass(/dark/);
+        }
+    }
+
+    expect([...seen].sort()).toEqual(['dark', 'light', 'system']);
+
+    // Leave it dark for the dark screenshot, then reset.
+    while ((await toggle.getAttribute('data-appearance')) !== 'dark') {
+        await toggle.click();
+    }
+
+    await shoot(page, 'landing-dark');
+    await page.evaluate(() => localStorage.removeItem('appearance'));
+});
+
+test.describe('mobile', () => {
+    // iPhone 13 viewport and touch, on Chromium (defaultBrowserType can't
+    // change inside a describe).
+    const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 13'];
+    test.use(iphone);
+
+    test('the landing page fits a phone screen', async ({ page }) => {
+        await page.goto('/');
+
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByTestId('hero-cta')).toBeVisible();
+
+        // No horizontal scroll.
+        const overflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+
+        await shoot(page, 'landing-mobile');
+    });
+
+    test('the pricing table scrolls inside its box on a phone', async ({
+        page,
+    }) => {
+        await page.goto('/pricing');
+        await expect(page.getByTestId('compare-table')).toBeVisible();
+
+        const overflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+
+        await shoot(page, 'pricing-mobile');
+    });
+});
+
+test('pricing shows the configured prices and switches to yearly', async ({
+    page,
+}) => {
+    await page.goto('/pricing');
+    const { currency, plans } = await pageProps<PricingProps>(page);
+    const paid = plans.filter((p) => p.prices.monthly?.amount != null);
+    expect(paid.length).toBeGreaterThan(0);
+
+    const monthly = page.getByTestId('interval-monthly');
+    const yearly = page.getByTestId('interval-yearly');
+    await expect(monthly).toHaveAttribute('aria-checked', 'true');
+
+    for (const plan of paid) {
+        await expect(page.getByTestId(`price-${plan.key}`)).toHaveText(
+            money(plan.prices.monthly!.amount!, currency),
+        );
+    }
+
+    await shoot(page, 'pricing');
+
+    await yearly.click();
+    await expect(yearly).toHaveAttribute('aria-checked', 'true');
+    await expect(page).toHaveURL(/interval=yearly/);
+
+    for (const plan of paid) {
+        const y = plan.prices.yearly!;
+        await expect(page.getByTestId(`price-${plan.key}`)).toHaveText(
+            money(y.per_month ?? y.amount!, currency),
+        );
+        await expect(page.getByTestId(`billed-${plan.key}`)).toContainText(
+            money(y.amount!, currency),
+        );
+    }
+
+    await shoot(page, 'pricing-yearly');
+
+    // The choice survives a reload (?interval=yearly).
+    await page.reload();
+    await expect(page.getByTestId('interval-yearly')).toHaveAttribute(
+        'aria-checked',
+        'true',
+    );
+
+    // Keyboard: arrows move within the radiogroup.
+    await page.getByTestId('interval-yearly').focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(monthly).toHaveAttribute('aria-checked', 'true');
+
+    await expect(page.getByTestId('compare-table')).toBeVisible();
+    await expect(page.locator('[data-testid^="cta-"]').first()).toBeVisible();
+});
+
+test('robots.txt and sitemap.xml are served', async ({ request }) => {
+    const robots = await request.get('/robots.txt');
+    expect(robots.ok()).toBe(true);
+    expect(await robots.text()).not.toContain('admin');
+
+    const sitemap = await request.get('/sitemap.xml');
+    expect(sitemap.ok()).toBe(true);
+    expect(await sitemap.text()).toContain('/pricing</loc>');
+});

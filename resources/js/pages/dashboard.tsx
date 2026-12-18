@@ -1,8 +1,10 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownRight,
     ArrowUpRight,
+    BarChart3,
     ExternalLink,
+    Link2,
     Minus,
 } from 'lucide-react';
 import { lazy, Suspense } from 'react';
@@ -13,6 +15,9 @@ import {
     ReportExportMenu,
 } from '@/components/analytics/report-export';
 import type { RecentReport } from '@/components/analytics/report-export';
+import { EmptyState } from '@/components/empty-state';
+import { ChecklistCard } from '@/components/onboarding/checklist-card';
+import type { OnboardingState } from '@/components/onboarding/checklist-card';
 import {
     Card,
     CardContent,
@@ -37,7 +42,10 @@ import {
     formatRate,
     formatSigned,
 } from '@/lib/analytics-format';
+import { useTranslation } from '@/lib/i18n';
 import { dashboard } from '@/routes';
+import { index as channelsIndex } from '@/routes/channels';
+import { create as createPost } from '@/routes/posts';
 import type {
     Analytics,
     ChannelOption,
@@ -66,6 +74,10 @@ type Props = {
     analytics: Analytics;
     insights: Insights;
     reports: RecentReport[];
+    /** Anything published yet, in any period (empty state). */
+    hasPublished: boolean;
+    /** The getting-started checklist; null when hidden. */
+    onboarding: OnboardingState | null;
 };
 
 const ALL = 'all';
@@ -78,7 +90,11 @@ export default function Dashboard({
     analytics,
     insights,
     reports,
+    hasPublished,
+    onboarding,
 }: Props) {
+    const { t } = useTranslation();
+    const { currentWorkspace } = usePage().props;
     const visit = (next: Partial<Props['filters']>) => {
         const query = { ...filters, ...next };
 
@@ -107,6 +123,7 @@ export default function Dashboard({
         <>
             <Head title="Dashboard" />
             <div className="flex h-full flex-1 flex-col gap-6 overflow-x-auto p-4">
+                {onboarding && <ChecklistCard state={onboarding} />}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-xl font-semibold">Analytics</h1>
@@ -234,14 +251,49 @@ export default function Dashboard({
                             <Platforms analytics={analytics} />
                         </div>
                     </>
+                ) : channels.length === 0 ? (
+                    <EmptyState
+                        icon={Link2}
+                        testId="analytics-empty"
+                        title={t('Connect a channel to see analytics')}
+                        description={t(
+                            'Reach, engagement and the best time to post appear here once a connected channel has published posts.',
+                        )}
+                        action={
+                            currentWorkspace?.can.viewWorkspaceTools
+                                ? {
+                                      label: t('Connect a channel'),
+                                      href: channelsIndex.url(),
+                                  }
+                                : null
+                        }
+                    />
+                ) : !hasPublished ? (
+                    <EmptyState
+                        icon={BarChart3}
+                        testId="analytics-empty"
+                        title={t('Publish your first post')}
+                        description={t(
+                            'Metrics show up here an hour after a post goes out, and fill in over its first week.',
+                        )}
+                        action={
+                            currentWorkspace?.can.editContent
+                                ? {
+                                      label: t('Write a post'),
+                                      href: createPost.url(),
+                                  }
+                                : null
+                        }
+                    />
                 ) : (
                     <Card>
                         <CardContent
                             className="py-12 text-center text-sm text-muted-foreground"
                             data-testid="analytics-empty"
                         >
-                            No published posts in this period yet. Metrics show
-                            up here an hour after a post goes out.
+                            {t(
+                                'No published posts in this period yet. Try a longer range or another channel.',
+                            )}
                         </CardContent>
                     </Card>
                 )}

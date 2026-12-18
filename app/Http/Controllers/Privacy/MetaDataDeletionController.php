@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ProcessMetaDataDeletion;
 use App\Models\DataDeletionRequest;
 use App\Services\Privacy\MetaSignedRequest;
+use App\Support\Seo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -55,6 +56,8 @@ class MetaDataDeletionController extends Controller
         $deletion = DataDeletionRequest::query()->where('confirmation_code', $code)->first();
 
         return Inertia::render('legal/deletion-status', [
+            // One person's status page: not for search engines.
+            'seo' => Seo::for(__('Data deletion status'), __('The status of a data deletion request.'), '/data-deletion/status/'.$code, index: false),
             'code' => $code,
             'request' => $deletion === null ? null : [
                 'status' => $deletion->status,

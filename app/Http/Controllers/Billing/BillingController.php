@@ -9,6 +9,7 @@ use App\Services\Ai\AiCredits;
 use App\Services\Billing\BillingGateway;
 use App\Services\Billing\BillingPlans;
 use App\Services\Billing\BillingSync;
+use App\Services\Billing\PlanCatalog;
 use App\Services\Plans\PlanLimits;
 use App\Support\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +36,7 @@ class BillingController extends Controller
         protected BillingGateway $gateway,
     ) {}
 
-    public function show(Request $request, PlanLimits $limits, AiCredits $credits): Response
+    public function show(Request $request, PlanLimits $limits, AiCredits $credits, PlanCatalog $catalog): Response
     {
         $workspace = $this->workspace();
         Gate::authorize('manageBilling', $workspace);
@@ -75,7 +76,7 @@ class BillingController extends Controller
                 'keep_active' => $c->keep_active,
             ])->values(),
             'status' => $request->session()->get('status'),
-            'plans' => $this->planCards(),
+            'plans' => $catalog->cards(),
             'currency' => $this->plans->displayCurrency(),
         ]);
     }
@@ -186,43 +187,6 @@ class BillingController extends Controller
         }
 
         return $workspace->plan === BillingSync::FREE ? 'free' : 'active';
-    }
-
-    /**
-     * Every plan with its limits (config/plans.php) and display prices.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    protected function planCards(): array
-    {
-        $cards = [];
-
-        foreach (['free', ...$this->plans->paidPlans()] as $key) {
-            $plan = (array) config("plans.plans.{$key}", []);
-            $prices = [];
-
-            foreach ($this->plans->intervals() as $interval) {
-                $prices[$interval] = $key === 'free' ? null : [
-                    'amount' => $this->plans->displayAmount($key, $interval),
-                    'available' => $this->plans->priceFor($key, $interval) !== null,
-                ];
-            }
-
-            $cards[] = [
-                'key' => $key,
-                'name' => ucfirst($key),
-                // null = unlimited (config/plans.php), so no `?? 0` here.
-                'channels' => array_key_exists('max_channels', $plan) ? $plan['max_channels'] : 0,
-                'members' => array_key_exists('max_members', $plan) ? $plan['max_members'] : 0,
-                'clients' => array_key_exists('max_clients', $plan) ? $plan['max_clients'] : 0,
-                'ai_text_credits' => (int) ($plan['ai']['text_credits'] ?? 0),
-                'agent' => (bool) ($plan['agent']['enabled'] ?? false),
-                'scheduled_reports' => (bool) ($plan['reports']['scheduled'] ?? false),
-                'prices' => $prices,
-            ];
-        }
-
-        return $cards;
     }
 
     protected function workspace(): Workspace

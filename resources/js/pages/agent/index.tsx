@@ -4,12 +4,14 @@ import { useState } from 'react';
 import AgentController from '@/actions/App/Http/Controllers/Agent/AgentController';
 import AgentSettingsController from '@/actions/App/Http/Controllers/Agent/AgentSettingsController';
 import { RunStatusBadge } from '@/components/agent/run-status-badge';
+import { EmptyState } from '@/components/empty-state';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { suggestPostCount } from '@/lib/agent';
+import { useTranslation } from '@/lib/i18n';
 import { timeAgo } from '@/lib/notifications';
 import { index } from '@/routes/agent';
 import type { AgentPageState, AgentRunSummary } from '@/types/agent';
@@ -28,6 +30,7 @@ export default function AgentIndex({
     credits: AiCredits;
     runs: AgentRunSummary[];
 }) {
+    const { t } = useTranslation();
     const form = useForm({
         goal: '',
         requested_posts: agent.default_posts,
@@ -173,9 +176,25 @@ export default function AgentIndex({
                 <section className="space-y-3">
                     <h2 className="text-sm font-medium">Recent runs</h2>
                     {runs.length === 0 ? (
-                        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                            No runs yet.
-                        </p>
+                        <EmptyState
+                            icon={Bot}
+                            testId="agent-empty"
+                            title={t('No agent runs yet')}
+                            description={t(
+                                'Describe a goal, like “3 posts next week about our winter menu”. The agent reads your brand profile and past results, writes the drafts, and sends every one for approval: nothing is published without a person.',
+                            )}
+                            action={
+                                blocked
+                                    ? null
+                                    : {
+                                          label: t('Write a goal'),
+                                          onClick: () =>
+                                              document
+                                                  .getElementById('agent-goal')
+                                                  ?.focus(),
+                                      }
+                            }
+                        />
                     ) : (
                         <ul
                             className="divide-y rounded-xl border"

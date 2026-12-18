@@ -14,6 +14,7 @@ Everything the server runs lives in this repository:
 | `deploy/nginx/reverb.conf` | Nginx websocket proxy snippet |
 | `deploy/nginx/compression.conf` | Nginx gzip for HTML, CSS, JS, JSON, SVG and XML |
 | `deploy/nginx/brotli.conf` | Nginx brotli, the same types (only with the ngx_brotli module) |
+| `deploy/nginx/fastcgi-buffers.conf` | PHP-FPM response buffers (avoids 502 "upstream sent too big header") |
 | `deploy/cron` | Scheduler cron line |
 | `deploy/gotenberg/docker-compose.yml` | Private Gotenberg for PDF reports |
 
@@ -133,6 +134,30 @@ never be reachable from the internet.
 
    Ubuntu packages the module as `libnginx-mod-http-brotli-filter`. Then run
    `sudo nginx -t` and reload Nginx (Forge does both when you save).
+8. **FastCGI buffers**: in the same file, find the PHP block Forge
+   generates and paste `deploy/nginx/fastcgi-buffers.conf` after
+   `include fastcgi_params;`. Put it inside the `location ~ \.php$` block,
+   not elsewhere in `server { }`: a fastcgi setting in that block would
+   override a server-level one. It looks like this:
+
+   ```nginx
+   location ~ \.php$ {
+       fastcgi_split_path_info ^(.+\.php)(/.+)$;
+       fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
+       fastcgi_index index.php;
+       include fastcgi_params;
+
+       # deploy/nginx/fastcgi-buffers.conf
+       fastcgi_buffer_size 16k;
+       fastcgi_buffers 16 16k;
+   }
+   ```
+
+   Nginx's default header buffer is 4 KB; a response with bigger headers
+   (cookies, CSP, preload links) fails with a 502. If the block already
+   has `fastcgi_buffer_size` or `fastcgi_buffers`, edit those lines instead
+   of adding new ones: `nginx -t` rejects a directive set twice ("directive
+   is duplicate"). Forge runs `nginx -t` and reloads when you save.
 
 ## 5. Environment
 
@@ -447,4 +472,4 @@ connected, and answers with a confirmation code and a status page URL
 | Redirect loop behind Cloudflare | Set `TRUSTED_PROXIES` and use SSL mode *Full (strict)* |
 | No `content-encoding` on pages or assets | `deploy/nginx/compression.conf` in the site's `server { }` block, then `sudo nginx -t` and reload |
 | Nginx won't start after adding `brotli.conf` | The brotli module isn't installed: remove `brotli.conf` (gzip alone is fine) or install `libnginx-mod-http-brotli-filter` |
-| 502 and "upstream sent too big header" in the Nginx log | Response headers over the FastCGI buffer: the `Link` preload header is capped at 8 assets in `bootstrap/app.php`; check nothing else adds large headers |
+| 502 and "upstream sent too big header" in the Nginx error log (`/var/log/nginx/<site>-error.log`) | Response headers are bigger than Nginx's FastCGI header buffer (4 KB by default). Add `deploy/nginx/fastcgi-buffers.conf` (`fastcgi_buffer_size 16k; fastcgi_buffers 16 16k;`) inside the site's `location ~ \.php$` block, see [step 4](#4-site), then `sudo nginx -t` and reload. If it comes back, find what grew the headers: `curl -s -o /dev/null -D - https://<host>/ \| wc -c` should stay under ~3.5 KB (the `Link` preload header is capped at 8 assets in `bootstrap/app.php`) |

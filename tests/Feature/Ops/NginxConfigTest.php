@@ -61,6 +61,34 @@ it('documents both snippets and a compression check in the deploy guide', functi
         ->toContain('content-encoding');
 });
 
+it('raises the PHP-FPM buffers above the 4 KB default', function () {
+    $conf = (string) file_get_contents(base_path('deploy/nginx/fastcgi-buffers.conf'));
+
+    expect($conf)
+        ->toMatch('/^fastcgi_buffer_size 16k;$/m')
+        ->toMatch('/^fastcgi_buffers 16 16k;$/m')
+        // Pasted into Forge's PHP block: it must say where.
+        ->toContain('location ~ \\.php$')
+        ->toContain('include fastcgi_params;');
+});
+
+it('documents where the FastCGI buffers go and the 502 they prevent', function () {
+    $guide = (string) file_get_contents(base_path('docs/DEPLOY.md'));
+
+    expect($guide)
+        ->toContain('`deploy/nginx/fastcgi-buffers.conf`')
+        ->toContain('**FastCGI buffers**')
+        ->toContain('fastcgi_buffer_size 16k;')
+        ->toContain('fastcgi_buffers 16 16k;')
+        ->toContain('location ~ \\.php$');
+
+    // The troubleshooting row names the error and the fix.
+    $row = collect(explode("\n", $guide))->first(fn ($line) => str_contains($line, 'upstream sent too big header') && str_starts_with($line, '|'));
+    expect($row)->not->toBeNull()
+        ->toContain('502')
+        ->toContain('fastcgi-buffers.conf');
+});
+
 it('keeps response headers well under the Nginx header buffer', function (string $path) {
     // Nginx's default proxy/FastCGI header buffer is 4 KB on most servers;
     // more gives a 502 "upstream sent too big header". The Link preload

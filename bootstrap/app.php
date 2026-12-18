@@ -56,7 +56,11 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureUserNotSuspended::class,
             HandleImpersonation::class,
             HandleInertiaRequests::class,
-            AddLinkHeadersForPreloadedAssets::class,
+            // Only the first assets as an early hint: the full list made the
+            // response headers ~5 KB, over Nginx's default 4–8 KB header
+            // buffer (502 "upstream sent too big header"). The page still has
+            // every <link rel="modulepreload"> tag in its HTML.
+            AddLinkHeadersForPreloadedAssets::using(8),
         ]);
 
         $middleware->alias([

@@ -12,6 +12,8 @@ Everything the server runs lives in this repository:
 | `deploy/supervisor/horizon.conf` | Horizon daemon (all queues) |
 | `deploy/supervisor/reverb.conf` | Reverb websocket daemon |
 | `deploy/nginx/reverb.conf` | Nginx websocket proxy snippet |
+| `deploy/nginx/compression.conf` | Nginx gzip for HTML, CSS, JS, JSON, SVG and XML |
+| `deploy/nginx/brotli.conf` | Nginx brotli, the same types (only with the ngx_brotli module) |
 | `deploy/cron` | Scheduler cron line |
 | `deploy/gotenberg/docker-compose.yml` | Private Gotenberg for PDF reports |
 
@@ -120,6 +122,17 @@ never be reachable from the internet.
 6. **Nginx websocket proxy**: Site → Files → Edit Nginx Configuration; paste
    `deploy/nginx/reverb.conf` inside the `server { }` block, above
    `location /`.
+7. **Compression**: in the same `server { }` block, paste
+   `deploy/nginx/compression.conf` (gzip). If the server's Nginx has the
+   brotli module, paste `deploy/nginx/brotli.conf` too; check first, since
+   Nginx refuses to start with an unknown directive:
+
+   ```bash
+   nginx -V 2>&1 | grep -o brotli; ls /etc/nginx/modules-enabled | grep -i brotli
+   ```
+
+   Ubuntu packages the module as `libnginx-mod-http-brotli-filter`. Then run
+   `sudo nginx -t` and reload Nginx (Forge does both when you save).
 
 ## 5. Environment
 
@@ -395,7 +408,18 @@ connected, and answers with a confirmation code and a status page URL
    Expect `Strict-Transport-Security`, `Content-Security-Policy`,
    `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
    `Referrer-Policy` and, on staging, `X-Robots-Tag: noindex, nofollow`.
-5. Smoke test: register, connect a fake channel, schedule a post, upload an
+5. **Compression on**: HTML, the built CSS and JS, and XML come back
+   compressed (`br` with the brotli module, otherwise `gzip`):
+
+   ```bash
+   for path in / /build/manifest.json /sitemap.xml; do curl -s -o /dev/null -D - -H 'Accept-Encoding: br, gzip' "https://staging.example.com$path" -u '<staging-user>:<password>' | grep -i -E '^HTTP|^content-encoding'; done
+   ```
+
+   Every line pair must be `200` with `content-encoding: br` or `gzip`. For
+   a JS and a CSS file, take two `/build/assets/...` paths from the page
+   source and run the same command. No `content-encoding` line means
+   `compression.conf` is missing from the site's `server { }` block.
+6. Smoke test: register, connect a fake channel, schedule a post, upload an
    image and a video, generate a PDF report, request a data export.
 
 ## 14. Production differences
@@ -421,3 +445,6 @@ connected, and answers with a confirmation code and a status page URL
 | `/horizon` is 403 | Your email is not in `HORIZON_ADMIN_EMAILS`, is not verified, or the config cache is stale |
 | Mail not arriving | Postmark activity log, the DKIM/Return-Path DNS records |
 | Redirect loop behind Cloudflare | Set `TRUSTED_PROXIES` and use SSL mode *Full (strict)* |
+| No `content-encoding` on pages or assets | `deploy/nginx/compression.conf` in the site's `server { }` block, then `sudo nginx -t` and reload |
+| Nginx won't start after adding `brotli.conf` | The brotli module isn't installed: remove `brotli.conf` (gzip alone is fine) or install `libnginx-mod-http-brotli-filter` |
+| 502 and "upstream sent too big header" in the Nginx log | Response headers over the FastCGI buffer: the `Link` preload header is capped at 8 assets in `bootstrap/app.php`; check nothing else adds large headers |

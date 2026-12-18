@@ -63,6 +63,20 @@ export default function Welcome({ seo, faq, platforms }: Props) {
                                 'SocialFlow puts your posts on one calendar, fits each one to its channel, and publishes on time once the right people approve.',
                             )}
                         </p>
+                        <p
+                            className="-mt-2 text-small text-muted-foreground"
+                            data-testid="platforms"
+                        >
+                            {platforms.length > 0
+                                ? t('Publishes to: :platforms.', {
+                                      platforms: platforms
+                                          .map((p) => p.label)
+                                          .join(', '),
+                                  })
+                                : t(
+                                      'Publishing to your social channels: connections open one network at a time as each platform review finishes. Coming soon.',
+                                  )}
+                        </p>
                         <div className="flex flex-wrap gap-3">
                             <Link
                                 href={cta}

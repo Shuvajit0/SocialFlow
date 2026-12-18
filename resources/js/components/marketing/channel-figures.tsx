@@ -18,7 +18,7 @@ function Plant({ fig, label }: { fig: Figure; label: string }) {
             aria-label={label}
             viewBox="0 0 400 400"
             preserveAspectRatio="xMidYMid slice"
-            className="block w-full rounded-figure"
+            className="block w-full rounded-figure max-sm:max-h-[220px]"
             style={{ aspectRatio: fig.ratio, background: fig.bg }}
         >
             <path d="M-400 300h1200v500H-400z" fill={fig.table} />
@@ -91,7 +91,9 @@ export function ChannelFigures() {
     ];
 
     return (
-        <div className="mt-[52px] flex flex-wrap items-end gap-7">
+        // Below 640px: two columns, each figure at most 220px tall, so the
+        // four shapes stay side by side instead of one tall stack.
+        <div className="mt-[52px] flex flex-wrap items-end gap-7 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-7">
             {figures.map((fig) => (
                 <figure
                     key={fig.ratio}

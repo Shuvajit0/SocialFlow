@@ -1,3 +1,4 @@
+import { LegalTable } from '@/components/legal/legal-table';
 import LegalLayout from '@/layouts/legal-layout';
 
 const COOKIES = [
@@ -39,12 +40,12 @@ export default function Cookies() {
                 checkout and billing pages, under Stripe’s cookie policy.
             </p>
 
-            <table>
+            <LegalTable label="Cookies we use">
                 <thead>
                     <tr>
-                        <th>Cookie</th>
-                        <th>Purpose</th>
-                        <th>Duration</th>
+                        <th className="min-w-44">Cookie</th>
+                        <th className="min-w-56">Purpose</th>
+                        <th className="min-w-32">Duration</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -58,7 +59,7 @@ export default function Cookies() {
                         </tr>
                     ))}
                 </tbody>
-            </table>
+            </LegalTable>
 
             <p>
                 We also store whether you closed the cookie notice in your

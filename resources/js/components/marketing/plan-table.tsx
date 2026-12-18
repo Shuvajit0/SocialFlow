@@ -103,7 +103,10 @@ export function PlanTable({ plans, interval, money, cta }: Props) {
         },
     ];
 
-    const cellBase = 'px-6 py-4 border-b-[1.5px]';
+    const cellBase = 'px-6 py-4 border-b-[1.5px] max-lg:px-3';
+    // Below 1024px the label column stays put while the plans scroll past.
+    const sticky =
+        'max-lg:sticky max-lg:left-0 max-lg:z-10 max-lg:w-[120px] max-lg:bg-card max-lg:shadow-[inset_-1.5px_0_0_var(--border)]';
     const cellTone = (hl: boolean) =>
         hl ? 'bg-yellow text-navy border-yellow-edge' : 'bg-card border-border';
 
@@ -112,14 +115,17 @@ export function PlanTable({ plans, interval, money, cta }: Props) {
         <div className="relative mt-[clamp(32px,4vw,52px)] overflow-x-auto rounded-xl">
             <table
                 data-testid="compare-table"
-                className="w-full min-w-[1120px] border-separate border-spacing-0 [overflow:clip] rounded-xl bg-card text-ui"
+                className="w-full min-w-[1120px] border-separate border-spacing-0 [overflow:clip] rounded-xl bg-card text-ui max-lg:w-[720px] max-lg:min-w-[720px] max-lg:table-fixed"
             >
                 <caption className="sr-only">{t('Plan comparison')}</caption>
                 <thead>
                     <tr>
                         <th
                             scope="col"
-                            className="w-[24%] border-b-2 border-foreground px-6 py-7 text-left align-bottom font-semibold"
+                            className={cn(
+                                'w-[24%] border-b-2 border-foreground px-6 py-7 text-left align-bottom font-semibold max-lg:px-3',
+                                sticky,
+                            )}
                         >
                             {t('What you get')}
                         </th>
@@ -170,21 +176,21 @@ export function PlanTable({ plans, interval, money, cta }: Props) {
                                         available ? 'true' : 'false'
                                     }
                                     className={cn(
-                                        'w-[19%] border-b-2 border-foreground px-6 py-7 text-left align-top font-normal',
+                                        'w-[19%] border-b-2 border-foreground px-6 py-7 text-left align-top font-normal max-lg:w-[150px] max-lg:px-3',
                                         hl ? 'bg-yellow text-navy' : 'bg-card',
                                     )}
                                 >
                                     <div className="flex flex-col gap-1.5">
-                                        <span className="font-display text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em]">
+                                        <span className="font-display text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] max-lg:text-[26px]">
                                             {plan.name}
                                         </span>
-                                        <span className="min-h-12 text-ui">
+                                        <span className="min-h-12 text-ui max-lg:text-small">
                                             {DESCRIPTIONS[plan.key]
                                                 ? t(DESCRIPTIONS[plan.key])
                                                 : ''}
                                         </span>
                                         <span
-                                            className="mt-2.5 font-display text-[30px] font-bold"
+                                            className="mt-2.5 font-display text-[30px] font-bold max-lg:text-[26px]"
                                             data-testid={`price-${plan.key}`}
                                         >
                                             {amount == null
@@ -201,7 +207,7 @@ export function PlanTable({ plans, interval, money, cta }: Props) {
                                             href={action.href}
                                             data-testid={`cta-${plan.key}`}
                                             className={cn(
-                                                'mt-3.5 rounded-lg px-[18px] py-3 text-center text-ui font-bold no-underline',
+                                                'mt-3.5 rounded-lg px-[18px] py-3 text-center text-ui font-bold no-underline max-lg:px-2 max-lg:text-small',
                                                 hl
                                                     ? 'bg-navy text-white hover:bg-navy/90 focus-visible:outline-blue'
                                                     : 'bg-card text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)] hover:bg-accent hover:text-accent-foreground',
@@ -220,7 +226,11 @@ export function PlanTable({ plans, interval, money, cta }: Props) {
                         <tr key={row.label}>
                             <th
                                 scope="row"
-                                className={`${cellBase} border-border bg-card text-left font-semibold`}
+                                className={cn(
+                                    cellBase,
+                                    'border-border bg-card text-left font-semibold',
+                                    sticky,
+                                )}
                             >
                                 {row.label}
                             </th>

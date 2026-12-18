@@ -35,7 +35,7 @@ const REF = path.join(OUT, 'reference');
 const DOCS = path.join(ROOT, 'docs/screenshots/design-compare');
 const APP_PORT = 8127;
 const REF_PORT = 8128;
-const WIDTHS = [1360, 1440, 768, 390];
+const WIDTHS = [1360, 1440, 1024, 768, 390];
 const COMMITTED_WIDTHS = [1360, 390];
 
 const PROPS = [
@@ -85,17 +85,28 @@ const PROPS = [
  * selector, or { css } / { text } (the innermost element whose text is
  * `text`) followed by `up` parents and `next` siblings.
  */
-const same = (label, side) => ({ label, design: side, ours: side });
+const same = (label, side, from) => ({
+    label,
+    design: side,
+    ours: side,
+    from,
+});
+
+/** Mobile-only layouts we chose on purpose, and where they stop. */
+const HEADER_FROM = 768; // one-line header with a menu below this
+const TABLE_FROM = 1024; // narrow sticky label column below this
+const FIGURES_FROM = 640; // two-column figure grid below this
 
 const HOME = [
-    same('header', 'header'),
-    same('logo', 'header > a'),
-    same('nav', 'header nav'),
-    same('nav link', 'header nav a'),
+    same('header', 'header', HEADER_FROM),
+    same('logo', 'header > a', HEADER_FROM),
+    same('nav', 'header nav', HEADER_FROM),
+    same('nav link', 'header nav a', HEADER_FROM),
     {
         label: 'nav call to action',
         design: 'header nav a:last-child',
         ours: '[data-testid=header-cta]',
+        from: HEADER_FROM,
     },
     same('hero section', 'main > section:first-of-type'),
     same('hero row', 'main > section:first-of-type > div:first-child'),
@@ -140,11 +151,11 @@ const HOME = [
     same('features inner', 'main > section:nth-of-type(2) > div'),
     same('features h2', 'main > section:nth-of-type(2) h2'),
     same('features paragraph', 'main > section:nth-of-type(2) h2 + p'),
-    same('figure row', { css: 'figure', up: 1 }),
-    same('figure', 'figure'),
-    same('figure image', 'figure svg'),
-    same('figure name', 'figure strong'),
-    same('figure note', 'figure figcaption > span'),
+    same('figure row', { css: 'figure', up: 1 }, FIGURES_FROM),
+    same('figure', 'figure', FIGURES_FROM),
+    same('figure image', 'figure svg', FIGURES_FROM),
+    same('figure name', 'figure strong', FIGURES_FROM),
+    same('figure note', 'figure figcaption > span', FIGURES_FROM),
     same('band', 'main > section:nth-of-type(3)'),
     same('band inner', 'main > section:nth-of-type(3) > div'),
     same('band h2', 'main > section:nth-of-type(3) h2'),
@@ -214,42 +225,49 @@ const FOOTER = [
 ];
 
 const PRICING = [
-    same('header', 'header'),
-    same('logo', 'header > a'),
-    same('nav', 'header nav'),
+    same('header', 'header', HEADER_FROM),
+    same('logo', 'header > a', HEADER_FROM),
+    same('nav', 'header nav', HEADER_FROM),
     same('pricing section', 'main > section:first-of-type'),
     same('h1', 'h1'),
     same('intro', 'main > section:first-of-type > p'),
     same('table box', { css: 'table', up: 1 }),
-    same('table', 'table'),
-    same('head label', 'thead th:first-child'),
-    same('plan head', 'thead th:nth-child(2)'),
-    same('plan head stack', 'thead th:nth-child(2) > div'),
-    same('plan name', 'thead th:nth-child(2) span:nth-child(1)'),
-    same('plan description', 'thead th:nth-child(2) span:nth-child(2)'),
-    same('plan price', 'thead th:nth-child(2) span:nth-child(3)'),
-    same('plan period', 'thead th:nth-child(2) span:nth-child(4)'),
-    same('plan button', 'thead th:nth-child(2) a'),
+    same('table', 'table', TABLE_FROM),
+    same('head label', 'thead th:first-child', TABLE_FROM),
+    same('plan head', 'thead th:nth-child(2)', TABLE_FROM),
+    same('plan head stack', 'thead th:nth-child(2) > div', TABLE_FROM),
+    same('plan name', 'thead th:nth-child(2) span:nth-child(1)', TABLE_FROM),
+    same(
+        'plan description',
+        'thead th:nth-child(2) span:nth-child(2)',
+        TABLE_FROM,
+    ),
+    same('plan price', 'thead th:nth-child(2) span:nth-child(3)', TABLE_FROM),
+    same('plan period', 'thead th:nth-child(2) span:nth-child(4)', TABLE_FROM),
+    same('plan button', 'thead th:nth-child(2) a', TABLE_FROM),
     {
         label: 'highlighted plan head',
         design: 'thead th:nth-child(3)',
         ours: 'thead th[class*=bg-yellow]',
+        from: TABLE_FROM,
     },
     {
         label: 'highlighted plan button',
         design: 'thead th:nth-child(3) a',
         ours: 'thead th[class*=bg-yellow] a',
+        from: TABLE_FROM,
     },
-    same('row label', 'tbody th'),
-    same('cell', 'tbody td'),
+    same('row label', 'tbody th', TABLE_FROM),
+    same('cell', 'tbody td', TABLE_FROM),
     {
         label: 'highlighted cell',
         design: 'tbody tr:first-child td:nth-of-type(2)',
         ours: 'tbody tr:first-child td[class*=bg-yellow]',
+        from: TABLE_FROM,
     },
-    same('last row label', 'tbody tr:last-child th'),
-    same('included mark', 'tbody td svg'),
-    same('not included', 'tbody td span'),
+    same('last row label', 'tbody tr:last-child th', TABLE_FROM),
+    same('included mark', 'tbody td svg', TABLE_FROM),
+    same('not included', 'tbody td span', TABLE_FROM),
     same('start band', '#start'),
     same('start inner', '#start > div'),
     same('start h2', '#start h2'),
@@ -494,6 +512,13 @@ try {
             );
 
             for (const el of target.elements) {
+                // Agreed mobile layouts (header menu, sticky plan labels,
+                // figure grid) differ from the design below their
+                // breakpoint; from it up they must match exactly.
+                if (width < (el.from ?? 0)) {
+                    continue;
+                }
+
                 const toSpec = (side) =>
                     typeof side === 'string'
                         ? { css: side, props: PROPS }
@@ -569,6 +594,11 @@ const lines = [
     '',
     `Pages: ${PAGES.map((p) => p.ours).join(', ')}. Widths: ${WIDTHS.join(', ')} px. ` +
         `Properties compared per element: ${PROPS.length}.`,
+    '',
+    'Agreed mobile layouts, compared from their breakpoint up: the header ' +
+        `(one line with a menu below ${HEADER_FROM}px), the plan table ` +
+        `(narrow sticky label column below ${TABLE_FROM}px) and the channel ` +
+        `figures (two-column grid below ${FIGURES_FROM}px).`,
     '',
     report.length === 0
         ? 'No differences.'

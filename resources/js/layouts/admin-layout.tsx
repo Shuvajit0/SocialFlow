@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import AppLogoIcon from '@/components/app-logo-icon';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
@@ -26,6 +27,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <header className="border-b-4 border-red-600 bg-neutral-950 text-white">
                 <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-6 px-4 py-3">
                     <span className="flex items-center gap-2 font-semibold">
+                        <span className="flex size-7 items-center justify-center rounded-md bg-white text-neutral-950">
+                            <AppLogoIcon className="size-7" />
+                        </span>
                         <span className="rounded bg-red-600 px-2 py-0.5 text-xs tracking-wide uppercase">
                             Internal
                         </span>

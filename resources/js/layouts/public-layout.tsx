@@ -1,7 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
-import AppLogoIcon from '@/components/app-logo-icon';
+import { AppLogoMark } from '@/components/app-logo-icon';
 import { CookieNotice } from '@/components/legal/cookie-notice';
 import { SeoHead } from '@/components/seo-head';
 import type { Appearance } from '@/hooks/use-appearance';
@@ -79,9 +79,7 @@ export default function PublicLayout({
                             href={home()}
                             className={`flex items-center gap-2 font-semibold ${linkClass}`}
                         >
-                            <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                                <AppLogoIcon className="size-5 fill-current" />
-                            </span>
+                            <AppLogoMark className="size-8" />
                             {name}
                         </Link>
                         <nav

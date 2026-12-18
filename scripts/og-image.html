@@ -34,14 +34,11 @@
             .mark {
                 width: 52px;
                 height: 52px;
-                border-radius: 12px;
-                background: #fafafa;
-                color: #0a0a0a;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 30px;
-                font-weight: 700;
+            }
+            .mark svg {
+                width: 100%;
+                height: 100%;
+                display: block;
             }
             h1 {
                 font-size: 60px;
@@ -111,7 +108,8 @@
         <div class="wrap">
             <div class="left">
                 <div class="logo">
-                    <div class="mark">S</div>
+                    <!-- Filled in by scripts/render-brand-assets.cjs from resources/js/lib/brand.ts. -->
+                    <div class="mark" data-mark></div>
                     SocialFlow
                 </div>
                 <h1>Plan, approve and publish your social posts.</h1>

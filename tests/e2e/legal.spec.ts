@@ -66,3 +66,16 @@ test('the welcome footer links to the legal pages and the cookie notice can be d
     await page.reload();
     await expect(page.getByTestId('cookie-notice')).toBeHidden();
 });
+
+test('the terms template has a fair-use clause for "Unlimited" limits, marked for review', async ({
+    page,
+}) => {
+    await page.goto('/terms');
+
+    const clause = page.getByTestId('terms-fair-use');
+    await expect(clause).toBeVisible();
+    await expect(clause).toContainText('Fair use of “Unlimited” limits');
+    await expect(clause).toContainText('LAWYER REVIEW REQUIRED');
+    await expect(page.getByText('[PAYMENT PROVIDER]')).toBeVisible();
+    await expect(page.locator('article')).not.toContainText('Stripe');
+});

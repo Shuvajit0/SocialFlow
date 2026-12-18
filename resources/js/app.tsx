@@ -12,7 +12,7 @@ const AuthLayout = lazyLayout(() => import('@/layouts/auth-layout'));
 const AdminLayout = lazyLayout(() => import('@/layouts/admin-layout'));
 const SettingsLayout = lazyLayout(() => import('@/layouts/settings/layout'));
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'SocialFlow';
 
 /**
  * Which layouts wrap a page. Keep in step with App\Support\PageLayouts,

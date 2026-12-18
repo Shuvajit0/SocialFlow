@@ -67,7 +67,8 @@ export default function Terms() {
             <ul>
                 <li>
                     Paid plans renew monthly or yearly until cancelled; prices
-                    are shown before you pay and are charged by Stripe.
+                    are shown before you pay and are charged by our payment
+                    provider, [PAYMENT PROVIDER].
                 </li>
                 <li>
                     You can cancel anytime in the billing page; the plan stays
@@ -77,6 +78,20 @@ export default function Terms() {
                     If a payment fails, the paid plan stays for a grace period
                     and then the workspace moves to the Free plan; no content is
                     deleted.
+                </li>
+                {/* Template clause: a lawyer must review and complete it
+                    (limits, notice period, what counts as resale) before
+                    launch. Marketing copy is not changed by it. */}
+                <li data-testid="terms-fair-use">
+                    <strong>Fair use of “Unlimited” limits.</strong> Where a
+                    plan lists a limit as “Unlimited” (for example channels,
+                    team seats or clients), it covers the normal use of one
+                    business or agency and its own clients. Automated or abusive
+                    use, or reselling access to third parties, is not normal
+                    use: after notice, we may ask you to reduce it or to move to
+                    a suitable plan, and limit it if nothing changes. [FAIR USE
+                    DETAILS: THRESHOLDS, NOTICE PERIOD AND REMEDIES — LAWYER
+                    REVIEW REQUIRED].
                 </li>
             </ul>
 

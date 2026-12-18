@@ -6,7 +6,7 @@
  *
  * Starts `php artisan serve --env=e2e` (run `php artisan e2e:prepare
  * --env=e2e` once before) behind a small gzip proxy: `artisan serve` sends
- * text uncompressed, while production Nginx gzips it, and Lighthouse would
+ * text uncompressed, while production Nginx gzips it (deploy/nginx/compression.conf), and Lighthouse would
  * otherwise measure that difference rather than the page. Lighthouse runs
  * through `npx` (not a dependency: its own dependency tree carries npm
  * advisories) with Playwright's Chromium. Reports: test-results/lighthouse/.

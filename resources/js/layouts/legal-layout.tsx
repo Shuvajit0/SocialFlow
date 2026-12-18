@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import AppLogoIcon from '@/components/app-logo-icon';
+import { AppLogoMark } from '@/components/app-logo-icon';
 import { CookieNotice } from '@/components/legal/cookie-notice';
 import { SeoHead } from '@/components/seo-head';
 import type { Seo } from '@/types/marketing';
@@ -40,7 +40,7 @@ export default function LegalLayout({
                             href="/"
                             className="flex items-center gap-2 font-semibold"
                         >
-                            <AppLogoIcon className="size-6 fill-current" />
+                            <AppLogoMark className="size-6" />
                             SocialFlow
                         </Link>
                         <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">

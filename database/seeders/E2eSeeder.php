@@ -17,6 +17,7 @@ use App\Support\E2eGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
@@ -175,6 +176,11 @@ class E2eSeeder extends Seeder
         $this->seedAnalytics();
         $this->seedPrivacy();
         $this->seedAdmin();
+
+        // Seeded accounts are "existing customers": no checklist and no
+        // onboarding emails (onboarding.spec.ts registers a fresh user).
+        DB::table('workspaces')->update(['onboarding' => json_encode(['dismissed_at' => now()->toIso8601String()])]);
+        DB::table('users')->update(['welcome_sent_at' => now(), 'tips_sent_at' => now()]);
     }
 
     protected function seedAdmin(): void

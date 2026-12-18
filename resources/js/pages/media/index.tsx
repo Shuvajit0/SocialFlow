@@ -2,10 +2,12 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Film, ImageIcon, Trash2, Upload } from 'lucide-react';
 import { useRef } from 'react';
 import MediaController from '@/actions/App/Http/Controllers/MediaController';
+import { EmptyState } from '@/components/empty-state';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/lib/i18n';
 import { index } from '@/routes/media';
 
 type MediaItem = {
@@ -81,6 +83,7 @@ export default function MediaLibrary({
     accept: string;
     status?: string;
 }) {
+    const { t } = useTranslation();
     const input = useRef<HTMLInputElement>(null);
     const form = useForm<{ file: File | null }>({ file: null });
     const { errors } = usePage().props as { errors: Record<string, string> };
@@ -158,13 +161,22 @@ export default function MediaLibrary({
                 <InputError message={errors.media} />
 
                 {media.data.length === 0 ? (
-                    <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-sidebar-border/70 p-12 text-center">
-                        <ImageIcon className="size-8 text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">
-                            No media yet. Upload an image or a video to get
-                            started.
-                        </p>
-                    </div>
+                    <EmptyState
+                        icon={ImageIcon}
+                        testId="media-empty"
+                        title={t('Your media library is empty')}
+                        description={t(
+                            'Upload images and videos once and attach them to any post. Files not used in a post are cleaned up after your plan’s retention period.',
+                        )}
+                        action={
+                            canManage
+                                ? {
+                                      label: t('Upload an image or video'),
+                                      onClick: () => input.current?.click(),
+                                  }
+                                : null
+                        }
+                    />
                 ) : (
                     <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                         {media.data.map((item) => (

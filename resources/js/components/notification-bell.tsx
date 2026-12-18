@@ -1,5 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { echoIsConfigured, useEchoNotification } from '@laravel/echo-react';
+import {
+    configureEcho,
+    echoIsConfigured,
+    useEchoNotification,
+} from '@laravel/echo-react';
 import { Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +18,13 @@ import { useNotifications } from '@/hooks/use-notifications';
 import { timeAgo } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { index as notificationsIndex, open } from '@/routes/notifications';
+
+// Live notifications only when Reverb is configured; otherwise the bell polls.
+// Configured here (the signed-in app shell) rather than in app.tsx, so public
+// pages never download Echo and pusher-js.
+if (import.meta.env.VITE_REVERB_APP_KEY && !echoIsConfigured()) {
+    configureEcho({ broadcaster: 'reverb' });
+}
 
 /**
  * Listens on the user's private channel; any notification is just a ping to

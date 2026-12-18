@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { Section } from '@/components/admin/ui';
+import { useTranslation } from '@/lib/i18n';
 
 type Stats = {
     signups: { days7: number; days30: number };
@@ -15,7 +16,76 @@ type Stats = {
     today: { published: number; failed: number; unknown: number };
     aiCredits: { used: number; bonus: number };
     queues: { queue: string; connection: string; size: number | null }[];
+    /** App\\Services\\Admin\\AdminStats::activation(); rates are null for an empty cohort. */
+    activation: {
+        window_days: number;
+        cohort_days: number;
+        cohort: number;
+        channel: number;
+        post: number;
+        activated: number;
+        rate: number | null;
+        channel_rate: number | null;
+        post_rate: number | null;
+    };
 };
+
+function Activation({ activation }: { activation: Stats['activation'] }) {
+    const { t } = useTranslation();
+    const pct = (rate: number | null) => (rate === null ? '—' : `${rate}%`);
+    const rows = [
+        {
+            label: t('Connected a channel'),
+            count: activation.channel,
+            rate: activation.channel_rate,
+        },
+        {
+            label: t('Created a first post'),
+            count: activation.post,
+            rate: activation.post_rate,
+        },
+    ];
+
+    return (
+        <Section
+            title={t('Activation (:days days)', {
+                days: activation.window_days,
+            })}
+        >
+            <div data-testid="stat-activation">
+                <p className="text-3xl font-semibold tabular-nums">
+                    {pct(activation.rate)}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                    {t(
+                        ':activated of :cohort new workspaces connected a channel and created a post within :days days (created :from to :until days ago).',
+                        {
+                            activated: activation.activated,
+                            cohort: activation.cohort,
+                            days: activation.window_days,
+                            from:
+                                activation.cohort_days + activation.window_days,
+                            until: activation.window_days,
+                        },
+                    )}
+                </p>
+                <ul className="mt-3 divide-y text-sm">
+                    {rows.map((row) => (
+                        <li
+                            key={row.label}
+                            className="flex justify-between py-1.5"
+                        >
+                            <span>{row.label}</span>
+                            <span className="tabular-nums">
+                                {pct(row.rate)} ({row.count})
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </Section>
+    );
+}
 
 function Tile({
     label,
@@ -101,6 +171,7 @@ export default function AdminDashboard({
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
+                    <Activation activation={stats.activation} />
                     <Section title="Workspaces by plan">
                         <ul className="divide-y text-sm">
                             {Object.entries(stats.workspaces.byPlan).map(

@@ -1,13 +1,23 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ExternalLink, Film, ImageIcon, PenSquare, Plus } from 'lucide-react';
+import {
+    ExternalLink,
+    Film,
+    ImageIcon,
+    PenSquare,
+    Plus,
+    SearchX,
+} from 'lucide-react';
 import PostController from '@/actions/App/Http/Controllers/PostController';
+import { EmptyState } from '@/components/empty-state';
 import Heading from '@/components/heading';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { statusLabel, statusStyle } from '@/lib/post-status';
+import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { index } from '@/routes/posts';
+import { index as channelsIndex } from '@/routes/channels';
+import { create, index } from '@/routes/posts';
 import type { PostStatus, TargetStatus } from '@/types/posts';
 
 type PostRow = {
@@ -66,6 +76,7 @@ export default function Posts({
     tabs,
     channels,
     channel,
+    hasAnyPosts,
     canEdit,
     status,
 }: {
@@ -74,9 +85,12 @@ export default function Posts({
     tabs: { key: string; count: number }[];
     channels: { id: number; provider: string; name: string }[];
     channel: number | null;
+    /** Any post the user can see, ignoring the tab and channel filter. */
+    hasAnyPosts: boolean;
     canEdit: boolean;
     status?: string;
 }) {
+    const { t } = useTranslation();
     const visit = (params: { tab?: string; channel?: number | null }) => {
         const query: Record<string, string | number> = {};
         const nextTab = params.tab ?? tab;
@@ -163,10 +177,59 @@ export default function Posts({
                     </select>
                 </div>
 
-                {posts.data.length === 0 ? (
-                    <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-12 text-center text-sm text-muted-foreground">
-                        No posts here yet.
-                    </div>
+                {posts.data.length === 0 && !hasAnyPosts ? (
+                    <EmptyState
+                        icon={PenSquare}
+                        testId="posts-empty"
+                        title={t('Write your first post')}
+                        description={
+                            canEdit
+                                ? channels.length === 0
+                                    ? t(
+                                          'Connect a channel first, then write a post once and tailor it for each channel. The AI assistant can draft it from a one-line brief.',
+                                      )
+                                    : t(
+                                          'Write a post once and tailor it for each channel, or give the AI assistant a one-line brief and edit its draft.',
+                                      )
+                                : t(
+                                      'Posts your team writes show up here. Nothing has been written yet.',
+                                  )
+                        }
+                        action={
+                            !canEdit
+                                ? null
+                                : channels.length === 0
+                                  ? {
+                                        label: t('Connect a channel'),
+                                        href: channelsIndex.url(),
+                                    }
+                                  : {
+                                        label: t('Write a post'),
+                                        href: create.url(),
+                                    }
+                        }
+                        secondary={
+                            canEdit && channels.length > 0
+                                ? {
+                                      label: t('Draft with AI'),
+                                      href: create.url({ query: { ai: 1 } }),
+                                  }
+                                : null
+                        }
+                    />
+                ) : posts.data.length === 0 ? (
+                    <EmptyState
+                        icon={SearchX}
+                        testId="posts-empty-filter"
+                        title={t('No posts match')}
+                        description={t(
+                            'Nothing in this tab for the selected channel. Try another tab or show every channel.',
+                        )}
+                        action={{
+                            label: t('Show all posts'),
+                            href: index.url(),
+                        }}
+                    />
                 ) : (
                     <ul
                         className="divide-y rounded-xl border"

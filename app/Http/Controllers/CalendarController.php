@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
+use App\Models\Channel;
 use App\Models\Post;
 use App\Models\PostTarget;
 use Carbon\CarbonImmutable;
@@ -76,6 +77,9 @@ class CalendarController extends Controller
             'range' => ['start' => $start->format('Y-m-d'), 'end' => $end->format('Y-m-d')],
             'timezone' => $timezone,
             'posts' => $posts,
+            // Empty state: nothing scheduled anywhere yet, and whether a channel exists.
+            'hasScheduled' => $posts->isNotEmpty() || Post::query()->visibleTo($this->role($request))->whereNotNull('scheduled_at')->exists(),
+            'hasChannels' => Channel::query()->exists(),
             'canEdit' => $canEdit,
             'status' => $request->session()->get('status'),
         ]);

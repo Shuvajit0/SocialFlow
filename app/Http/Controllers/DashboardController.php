@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PostStatus;
 use App\Enums\ReportKind;
 use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
 use App\Http\Controllers\Concerns\ChecksWorkspaceRole;
 use App\Jobs\GenerateReportPdf;
 use App\Models\Channel;
+use App\Models\Post;
 use App\Models\Report;
 use App\Services\Analytics\AnalyticsDashboard;
 use App\Services\Analytics\DateRange;
 use App\Services\Analytics\PostInsights;
+use App\Services\Onboarding\Onboarding;
+use App\Support\CurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -28,7 +32,7 @@ class DashboardController extends Controller
 
     public const DEFAULT_DAYS = 30;
 
-    public function index(Request $request, AnalyticsDashboard $dashboard, PostInsights $insights): Response
+    public function index(Request $request, AnalyticsDashboard $dashboard, PostInsights $insights, Onboarding $onboarding): Response
     {
         abort_unless($this->allowsInWorkspace($request, 'viewAnalytics'), 403);
 
@@ -73,6 +77,10 @@ class DashboardController extends Controller
             // Last 90 days, 7d snapshots only: independent of `range`.
             'insights' => $insights->build($timezone, $channel?->id, $platform),
             'reports' => $this->recentReports($request),
+            // Empty state: nothing published in any period yet.
+            'hasPublished' => Post::query()->where('status', PostStatus::Published)->exists(),
+            // The getting-started checklist (owners and admins, until done or dismissed).
+            'onboarding' => $onboarding->forDashboard(app(CurrentWorkspace::class)->get(), $request->user()),
         ]);
     }
 

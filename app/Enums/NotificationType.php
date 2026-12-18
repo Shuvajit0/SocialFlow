@@ -19,6 +19,8 @@ enum NotificationType: string
     case ScheduledReport = 'scheduled_report';
     case AgentAlert = 'agent_alert';
     case Billing = 'billing';
+    // The one-time getting-started tips email on day 3 of the trial (mail only).
+    case Tips = 'tips';
 
     public function label(): string
     {
@@ -34,6 +36,7 @@ enum NotificationType: string
             self::ScheduledReport => 'Scheduled analytics report',
             self::AgentAlert => 'The AI agent was paused or needs attention',
             self::Billing => 'Billing: failed payments, trial ending, plan changes',
+            self::Tips => 'Tips for getting started (one email during the trial)',
         };
     }
 

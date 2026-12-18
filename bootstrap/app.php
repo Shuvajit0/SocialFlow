@@ -10,6 +10,7 @@ use App\Http\Middleware\HandleImpersonation;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetCurrentWorkspace;
+use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\StagingGuard;
 use App\Http\Middleware\VerifyStripeSignature;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -41,15 +42,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // Trusted proxies come from config/security.php (AppServiceProvider).
         $middleware->prepend([ForceHttps::class, StagingGuard::class, SecurityHeaders::class]);
 
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'locale']);
 
         // One-click unsubscribe (RFC 8058): mail clients POST without a CSRF
         // token. The route is protected by its signature instead.
         // Stripe webhooks carry a signature instead (VerifyStripeSignature).
         // Meta's data deletion callback is signed (signed_request).
-        $middleware->validateCsrfTokens(except: ['reports/unsubscribe/*', 'stripe/webhook', 'meta/data-deletion']);
+        $middleware->validateCsrfTokens(except: ['reports/unsubscribe/*', 'email/unsubscribe/*', 'stripe/webhook', 'meta/data-deletion']);
 
         $middleware->web(append: [
+            SetLocale::class,
             HandleAppearance::class,
             EnsureUserNotSuspended::class,
             HandleImpersonation::class,

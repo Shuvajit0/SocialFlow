@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Hash, Languages, Scissors, Sparkles, Wand2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChannelAvatar } from '@/components/posts/channel-avatar';
 import { Button } from '@/components/ui/button';
 import { postJson } from '@/lib/json-request';
@@ -81,7 +81,10 @@ export function AiAssist({
     onUse,
     onInsert,
     onUseVariants,
+    focusBrief = false,
 }: {
+    /** Opened from the onboarding checklist (?ai=1): scroll to the brief and focus it. */
+    focusBrief?: boolean;
     ai: ComposerAi;
     /** The text of the tab being edited. */
     text: string;
@@ -95,6 +98,14 @@ export function AiAssist({
 }) {
     const [action, setAction] = useState<Action>('caption');
     const [brief, setBrief] = useState('');
+    const briefRef = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        if (focusBrief && briefRef.current) {
+            briefRef.current.scrollIntoView({ block: 'center' });
+            briefRef.current.focus();
+        }
+    }, [focusBrief]);
     const [tone, setTone] = useState<Tone>('friendly');
     const [language, setLanguage] = useState('English');
     const [busy, setBusy] = useState(false);
@@ -266,6 +277,8 @@ export function AiAssist({
 
                     {action === 'caption' && (
                         <textarea
+                            ref={briefRef}
+                            data-testid="ai-brief"
                             value={brief}
                             onChange={(e) => setBrief(e.target.value)}
                             rows={2}

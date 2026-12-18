@@ -12,6 +12,10 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            /** UI locale (App\\Http\\Middleware\\SetLocale). */
+            locale: string;
+            /** UI strings keyed by their English text; {} for English. */
+            translations: Record<string, string>;
             auth: Auth;
             sidebarOpen: boolean;
             currentWorkspace: CurrentWorkspace | null;

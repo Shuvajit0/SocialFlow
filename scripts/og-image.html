@@ -1,0 +1,143 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <style>
+            body {
+                margin: 0;
+                width: 1200px;
+                height: 630px;
+                font-family: 'Instrument Sans', system-ui, sans-serif;
+                background: #0a0a0a;
+                color: #fafafa;
+                display: flex;
+                align-items: center;
+            }
+            .wrap {
+                padding: 0 80px;
+                display: flex;
+                gap: 56px;
+                align-items: center;
+                width: 100%;
+            }
+            .left {
+                flex: 1;
+            }
+            .logo {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                font-size: 30px;
+                font-weight: 600;
+                margin-bottom: 40px;
+            }
+            .mark {
+                width: 52px;
+                height: 52px;
+                border-radius: 12px;
+                background: #fafafa;
+                color: #0a0a0a;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 30px;
+                font-weight: 700;
+            }
+            h1 {
+                font-size: 60px;
+                line-height: 1.08;
+                margin: 0 0 24px;
+                letter-spacing: -1.5px;
+                font-weight: 600;
+            }
+            p {
+                font-size: 26px;
+                color: #a3a3a3;
+                margin: 0;
+                line-height: 1.4;
+            }
+            .card {
+                width: 380px;
+                border: 1px solid #262626;
+                border-radius: 20px;
+                background: #171717;
+                padding: 22px;
+            }
+            .row {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 10px;
+            }
+            .day {
+                border: 1px solid #262626;
+                border-radius: 10px;
+                height: 110px;
+                padding: 8px;
+                font-size: 14px;
+                color: #737373;
+                background: #0a0a0a;
+            }
+            .chip {
+                margin-top: 8px;
+                border-radius: 6px;
+                padding: 6px;
+                font-size: 13px;
+                line-height: 1.2;
+            }
+            .a {
+                background: #1e1b4b;
+                color: #e0e7ff;
+            }
+            .b {
+                background: #022c22;
+                color: #d1fae5;
+            }
+            .c {
+                background: #451a03;
+                color: #fef3c7;
+            }
+            .pill {
+                display: inline-block;
+                margin-bottom: 14px;
+                border-radius: 999px;
+                background: #022c22;
+                color: #d1fae5;
+                font-size: 15px;
+                padding: 4px 12px;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <div class="left">
+                <div class="logo">
+                    <div class="mark">S</div>
+                    SocialFlow
+                </div>
+                <h1>Plan, approve and publish your social posts.</h1>
+                <p>
+                    Calendar · Client approvals · Analytics &amp; PDF reports ·
+                    AI drafts
+                </p>
+            </div>
+            <div class="card">
+                <span class="pill">✓ Approved</span>
+                <div class="row">
+                    <div class="day">
+                        Mon
+                        <div class="chip a">Product launch</div>
+                    </div>
+                    <div class="day">Tue</div>
+                    <div class="day">
+                        Wed
+                        <div class="chip b">Behind the scenes</div>
+                    </div>
+                    <div class="day">
+                        Thu
+                        <div class="chip c">Customer story</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

@@ -1,14 +1,13 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { CookieNotice } from '@/components/legal/cookie-notice';
+import { SeoHead } from '@/components/seo-head';
+import type { Seo } from '@/types/marketing';
 
-export const LEGAL_LINKS = [
-    { href: '/privacy', label: 'Privacy Policy' },
-    { href: '/terms', label: 'Terms of Service' },
-    { href: '/data-deletion', label: 'Data Deletion' },
-    { href: '/cookies', label: 'Cookie Notice' },
-];
+import { LEGAL_LINKS } from '@/lib/legal-links';
+
+export { LEGAL_LINKS };
 
 /** Placeholders the company fills in before launch. */
 export const COMPANY = '[COMPANY NAME]';
@@ -29,9 +28,11 @@ export default function LegalLayout({
     updated: string;
     children: ReactNode;
 }) {
+    const { seo } = usePage<{ seo?: Seo }>().props;
+
     return (
         <>
-            <Head title={title} />
+            {seo ? <SeoHead seo={seo} /> : <Head title={title} />}
             <div className="min-h-screen bg-background text-foreground">
                 <header className="border-b">
                     <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-4">

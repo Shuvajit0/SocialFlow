@@ -2,6 +2,7 @@
 
 use App\Enums\PostStatus;
 use App\Enums\PostTargetStatus;
+use App\Models\Post;
 use App\Models\PostTarget;
 use App\Models\User;
 use App\Models\Workspace;
@@ -55,4 +56,43 @@ it('counts signups, workspaces, trials, today’s targets and AI credits', funct
         ->has('stats.queues.0.queue'));
 
     expect(Workspace::count())->toBe(3);
+});
+
+it('shows the share of new workspaces that connected a channel and posted within 7 days', function () {
+    $this->travelTo(now()->setTime(12, 0));
+    $admin = superAdmin();
+
+    $workspace = fn (int $daysAgo) => Workspace::factory()->create(['created_at' => now()->subDays($daysAgo)]);
+    $channel = fn (Workspace $w, int $daysAgo) => channelIn($w, attributes: ['created_at' => now()->subDays($daysAgo)]);
+    $post = fn (Workspace $w, int $daysAgo) => Post::factory()->create(['workspace_id' => $w->id, 'created_at' => now()->subDays($daysAgo)]);
+
+    // Activated: channel on day 1, post on day 5.
+    $a = $workspace(20);
+    $channel($a, 19);
+    $post($a, 15);
+    // Channel only.
+    $b = $workspace(10);
+    $channel($b, 9);
+    // Post in time, channel only after the 7-day window.
+    $c = $workspace(30);
+    $channel($c, 20);
+    $post($c, 28);
+    // Outside the cohort: too new to judge, and too old.
+    $channel($workspace(3), 2);
+    $post($workspace(50), 49);
+
+    $this->actingAs($admin)->get('/admin')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('stats.activation.window_days', 7)
+        ->where('stats.activation.cohort', 3)
+        ->where('stats.activation.channel', 2)
+        ->where('stats.activation.post', 2)
+        ->where('stats.activation.activated', 1)
+        ->where('stats.activation.rate', 33.3)
+        ->where('stats.activation.channel_rate', 66.7));
+});
+
+it('shows no activation rate without new workspaces', function () {
+    $this->actingAs(superAdmin())->get('/admin')->assertInertia(fn (Assert $page) => $page
+        ->where('stats.activation.cohort', 0)
+        ->where('stats.activation.rate', null));
 });

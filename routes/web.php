@@ -11,8 +11,15 @@ use App\Http\Controllers\ChannelAvatarController;
 use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ChannelSettingsController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmailUnsubscribeController;
+use App\Http\Controllers\Marketing\HomeController;
+use App\Http\Controllers\Marketing\LegalPageController;
+use App\Http\Controllers\Marketing\PricingController;
+use App\Http\Controllers\Marketing\RobotsController;
+use App\Http\Controllers\Marketing\SitemapController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\PostApprovalController;
 use App\Http\Controllers\PostCommentController;
 use App\Http\Controllers\PostController;
@@ -30,13 +37,26 @@ use App\Http\Controllers\Team\WorkspaceController;
 use App\Http\Controllers\WorkspaceSettingsController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+// Public pages: landing, pricing and their search / social meta (App\Support\Seo).
+Route::get('/', HomeController::class)->name('home');
+Route::get('pricing', PricingController::class)->name('pricing');
+Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('robots.txt', RobotsController::class)->name('robots');
 
 // Legal pages (public; templates to be reviewed by a lawyer before launch).
-Route::inertia('privacy', 'legal/privacy')->name('legal.privacy');
-Route::inertia('terms', 'legal/terms')->name('legal.terms');
-Route::inertia('data-deletion', 'legal/data-deletion')->name('legal.data-deletion');
-Route::inertia('cookies', 'legal/cookies')->name('legal.cookies');
+foreach (array_keys(LegalPageController::PAGES) as $legalPage) {
+    Route::get($legalPage, LegalPageController::class)->defaults('page', $legalPage)->name('legal.'.$legalPage);
+}
+
+// "Stop these emails" links in optional emails (tips): signed, no login.
+Route::get('email/unsubscribe/{user}/{type}', [EmailUnsubscribeController::class, 'show'])
+    ->middleware('signed')
+    ->whereNumber('user')
+    ->name('email.unsubscribe');
+Route::post('email/unsubscribe/{user}/{type}', [EmailUnsubscribeController::class, 'destroy'])
+    ->middleware(['signed', 'throttle:20,1'])
+    ->whereNumber('user')
+    ->name('email.unsubscribe.confirm');
 
 // Meta's data deletion callback (signed_request, no session) and the public
 // status page its response links to.
@@ -97,6 +117,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Everything that needs a tenant goes inside the `workspace` group.
     Route::middleware('workspace')->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+        // The dashboard's onboarding checklist (owners and admins).
+        Route::put('onboarding/workspace', [OnboardingController::class, 'workspace'])->name('onboarding.workspace');
+        Route::post('onboarding/steps/{step}/skip', [OnboardingController::class, 'skip'])->whereAlpha('step')->name('onboarding.skip');
+        Route::post('onboarding/dismiss', [OnboardingController::class, 'dismiss'])->name('onboarding.dismiss');
         Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('reports/export.csv', [ReportExportController::class, 'csv'])->name('reports.export.csv');
         Route::post('reports', [ReportController::class, 'store'])->middleware('throttle:10,1')->name('reports.store');

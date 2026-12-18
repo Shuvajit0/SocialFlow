@@ -540,6 +540,12 @@ export default function Composer({
                                     onUse={acceptAiText}
                                     onInsert={insertAiText}
                                     onUseVariants={acceptAiVariants}
+                                    focusBrief={
+                                        typeof window !== 'undefined' &&
+                                        new URLSearchParams(
+                                            window.location.search,
+                                        ).get('ai') === '1'
+                                    }
                                 />
                             )}
 

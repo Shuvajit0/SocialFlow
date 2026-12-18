@@ -41,6 +41,9 @@ Schedule::command('billing:expire-grace')->hourlyAt(7)->withoutOverlapping()->on
 Schedule::command('billing:expire-trials')->hourlyAt(37)->withoutOverlapping()->onOneServer();
 Schedule::command('admin:expire-plan-overrides')->hourlyAt(47)->withoutOverlapping()->onOneServer();
 
+// Onboarding: the one-time tips email on day 3 of the trial.
+Schedule::command('onboarding:send-tips')->hourlyAt(23)->withoutOverlapping()->onOneServer();
+
 // Privacy (docs/PLAN.md, "Deploy, privacy and data deletion"): expired
 // "download your data" zips.
 Schedule::command('exports:prune')->dailyAt('03:55')->withoutOverlapping()->onOneServer();

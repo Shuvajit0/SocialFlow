@@ -44,6 +44,7 @@ use Laravel\Cashier\Billable;
  * @property string|null $plan_before_override the hand-set plan to return to when the override ends
  * @property Carbon|null $suspended_at publishing and the agent stop while set (super-admin panel); data stays
  * @property string|null $suspended_reason
+ * @property array<string, mixed>|null $onboarding dashboard checklist progress (App\Services\Onboarding\Onboarding)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -83,6 +84,7 @@ class Workspace extends Model
             'payment_method_due_at' => 'datetime',
             'plan_override_ends_at' => 'datetime',
             'suspended_at' => 'datetime',
+            'onboarding' => 'array',
         ];
     }
 

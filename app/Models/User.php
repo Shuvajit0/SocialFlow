@@ -36,6 +36,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $suspended_reason
  * @property Carbon|null $last_login_at
  * @property string|null $last_login_ip
+ * @property Carbon|null $welcome_sent_at the welcome email went out (once)
+ * @property Carbon|null $tips_sent_at the day-3 tips email was handled (sent, or skipped by preference)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -61,6 +63,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'trial_used_at' => 'datetime',
             'suspended_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'welcome_sent_at' => 'datetime',
+            'tips_sent_at' => 'datetime',
         ];
     }
 

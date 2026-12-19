@@ -2,9 +2,14 @@
 
 @import 'tw-animate-css';
 
-@import '@fontsource/instrument-sans/400.css';
-@import '@fontsource/instrument-sans/500.css';
-@import '@fontsource/instrument-sans/600.css';
+/*
+ * Display and body faces, self-hosted (no Google CDN). Both are the
+ * variable files: Bricolage Grotesque with its optical-size axis (opsz
+ * 12..96, so large headings get the display cut), Instrument Sans with its
+ * weight axis (400..700). font-display: swap.
+ */
+@import '@fontsource-variable/bricolage-grotesque/opsz.css';
+@import '@fontsource-variable/instrument-sans/wght.css';
 /* Bangla: each subset has a unicode-range, so only Bengali glyphs load it. */
 @import '@fontsource/hind-siliguri/400.css';
 @import '@fontsource/hind-siliguri/500.css';
@@ -34,15 +39,112 @@
 
 @theme {
     --font-sans:
-        'Instrument Sans', 'Hind Siliguri', 'Noto Sans Arabic',
-        'Noto Sans Hebrew', 'Noto Sans Devanagari', 'Noto Sans Thai',
-        'Noto Sans', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR',
-        ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
-        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+        'Instrument Sans Variable', 'Instrument Sans', 'Hind Siliguri',
+        'Noto Sans Arabic', 'Noto Sans Hebrew', 'Noto Sans Devanagari',
+        'Noto Sans Thai', 'Noto Sans', 'Noto Sans JP', 'Noto Sans SC',
+        'Noto Sans KR', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+    --font-display:
+        'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Hind Siliguri',
+        'Noto Sans Arabic', 'Noto Sans Hebrew', 'Noto Sans Devanagari',
+        'Noto Sans Thai', 'Noto Sans', 'Noto Sans JP', 'Noto Sans SC',
+        'Noto Sans KR', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    /* Brand palette (fixed values; the semantic tokens below switch with
+       the theme). */
+    --color-navy: #0e1b3d;
+    --color-sky: #ddeaf6;
+    --color-blue: #2348d6;
+    --color-blue-light: #6e8bf5;
+    --color-periwinkle: #8fa6f5;
+    --color-lavender: #c9d4fa;
+    --color-lavender-edge: #93a8f2;
+    --color-yellow: #ffd64a;
+    --color-yellow-edge: #e0b52a;
+    --color-yellow-deep: #f2bc1c;
+    --color-coral: #ff7f61;
+    --color-coral-soft: #ff9a81;
+    --color-coral-pale: #ffc3b4;
+    --color-coral-edge: #f79c86;
+    --color-coral-deep: #e2593a;
+    --color-sky-edge: #a9c6e4;
+    --color-mist: #a9bedd;
+    --color-leaf: #1c7a5a;
+    --color-slate: #44536f;
+    --color-slate-soft: #4a5b7c;
+    --color-slate-faint: #5a6a86;
+
+    /* Semantic extras (theme-aware, see :root / .dark). */
+    --color-ink-soft: var(--ink-soft);
+    --color-ink-faint: var(--ink-faint);
+    --color-rule: var(--rule);
+    --color-dash: var(--dash);
+    --color-footer: var(--footer);
+    --color-link-hover: var(--link-hover);
+    --color-on-destructive: var(--on-destructive);
+
+    /* Type scale. The display steps are fluid (clamp) exactly as designed. */
+    --text-hero: clamp(46px, 6.8vw, 92px);
+    --text-hero--line-height: 0.95;
+    --text-hero--letter-spacing: -0.04em;
+    --text-title: clamp(42px, 6vw, 80px);
+    --text-title--line-height: 0.98;
+    --text-title--letter-spacing: -0.03em;
+    --text-section: clamp(34px, 4.6vw, 60px);
+    --text-section--line-height: 1.02;
+    --text-section--letter-spacing: -0.03em;
+    --text-section-sm: clamp(34px, 4vw, 52px);
+    --text-section-sm--line-height: 1.02;
+    --text-section-sm--letter-spacing: -0.03em;
+    --text-closer: clamp(40px, 6vw, 80px);
+    --text-closer--line-height: 0.98;
+    --text-closer--letter-spacing: -0.04em;
+    --text-closer-sm: clamp(40px, 5.4vw, 72px);
+    --text-closer-sm--line-height: 0.98;
+    --text-closer-sm--letter-spacing: -0.03em;
+    --text-statement: clamp(23px, 2.9vw, 38px);
+    --text-statement--line-height: 1.3;
+    --text-statement--letter-spacing: -0.015em;
+    --text-lead: 19px;
+    --text-lead--line-height: 1.5;
+    --text-body-lg: 18px;
+    --text-body-lg--line-height: 1.5;
+    --text-body: 17px;
+    --text-body--line-height: 1.5;
+    --text-ui: 16px;
+    --text-ui--line-height: 1.5;
+    --text-small: 15px;
+    --text-small--line-height: 1.5;
+    --text-tiny: 13px;
+    --text-tiny--line-height: 1.5;
+
+    /* Spacing: page gutter and section rhythm. */
+    --spacing-gutter: clamp(20px, 4vw, 40px);
+    --spacing-section: clamp(60px, 8vw, 104px);
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
+    --radius-xl: 14px;
+    --radius-figure: 10px;
+    --radius-mark: 6px;
+
+    --ease-land: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --animate-land: land 0.45s var(--ease-land) backwards;
+
+    @keyframes land {
+        from {
+            transform: translateY(-14px);
+            opacity: 0;
+        }
+        to {
+            transform: none;
+            opacity: 1;
+        }
+    }
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -108,39 +210,49 @@
     --viz-heat-empty: #f2f2f2;
     --viz-hatch: #b3b3b3;
 
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+    /* Every value is a hex colour: tests/Feature/Marketing/ColorContrastTest.php
+       reads them and checks each text/surface pair for WCAG AA. */
+    --background: #ddeaf6;
+    --foreground: #0e1b3d;
+    --card: #ffffff;
+    --card-foreground: #0e1b3d;
+    --popover: #ffffff;
+    --popover-foreground: #0e1b3d;
+    --primary: #0e1b3d;
+    --primary-foreground: #ffffff;
+    --secondary: #ffffff;
+    --secondary-foreground: #0e1b3d;
+    --muted: #eef4fa;
+    --muted-foreground: #44536f;
+    --accent: #ffd64a;
+    --accent-foreground: #0e1b3d;
+    --destructive: #b42318;
+    --destructive-foreground: #b42318;
+    --on-destructive: #ffffff;
+    --border: #cbd7e6;
+    --input: #0e1b3d;
+    --ring: #2348d6;
+    --chart-1: #2348d6;
+    --chart-2: #ff7f61;
+    --chart-3: #f2bc1c;
+    --chart-4: #0e1b3d;
+    --chart-5: #1c7a5a;
+    --radius: 8px;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #0e1b3d;
+    --sidebar-primary: #0e1b3d;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ddeaf6;
+    --sidebar-accent-foreground: #0e1b3d;
+    --sidebar-border: #cbd7e6;
+    --sidebar-ring: #2348d6;
+
+    --ink-soft: #4a5b7c;
+    --ink-faint: #5a6a86;
+    --rule: #b4c3d8;
+    --dash: #8296b5;
+    --footer: #0e1b3d;
+    --link-hover: #2348d6;
 }
 
 .dark {
@@ -157,38 +269,54 @@
     --viz-heat-empty: #1f1f1f;
     --viz-hatch: #5c5c5c;
 
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    /* Navy-based dark variant (the design itself is light only). */
+    --background: #0a1430;
+    --foreground: #eef4fa;
+    --card: #13224a;
+    --card-foreground: #eef4fa;
+    --popover: #13224a;
+    --popover-foreground: #eef4fa;
+    --primary: #ffd64a;
+    --primary-foreground: #0e1b3d;
+    --secondary: #13224a;
+    --secondary-foreground: #eef4fa;
+    --muted: #1a2b57;
+    --muted-foreground: #a9bedd;
+    --accent: #ffd64a;
+    --accent-foreground: #0e1b3d;
+    --destructive: #ff9a81;
+    --destructive-foreground: #ff9a81;
+    --on-destructive: #0e1b3d;
+    --border: #2a3c6b;
+    --input: #a9bedd;
+    --ring: #ffd64a;
+    --chart-1: #6e8bf5;
+    --chart-2: #ff7f61;
+    --chart-3: #ffd64a;
+    --chart-4: #ddeaf6;
+    --chart-5: #3fb68b;
+    --sidebar: #0f1c40;
+    --sidebar-foreground: #eef4fa;
+    --sidebar-primary: #ffd64a;
+    --sidebar-primary-foreground: #0e1b3d;
+    --sidebar-accent: #1a2b57;
+    --sidebar-accent-foreground: #eef4fa;
+    --sidebar-border: #2a3c6b;
+    --sidebar-ring: #ffd64a;
+
+    --ink-soft: #a9bedd;
+    --ink-faint: #a9bedd;
+    --rule: #2a3c6b;
+    --dash: #5a6e96;
+    --footer: #060d22;
+    --link-hover: #ffd64a;
+}
+
+@utility container-page {
+    width: 100%;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding-inline: var(--spacing-gutter);
 }
 
 @layer base {
@@ -198,5 +326,44 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+
+    /* One focus style everywhere: a 3px ring outside the element. Utilities
+       (components that draw their own ring) still win over this layer. */
+    :where(
+        a,
+        button,
+        summary,
+        [role='button'],
+        [role='radio'],
+        [tabindex]
+    ):focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 3px;
+    }
+
+    /* Public pages: links are ink, blue on hover (yellow in dark mode). In
+       this layer, so a link styled as a button keeps its own colours. */
+    .site a {
+        color: var(--foreground);
+    }
+
+    .site a:hover {
+        color: var(--link-hover);
+    }
+
+    .site-footer a {
+        color: #ffffff;
+        text-decoration: none;
+    }
+
+    .site-footer a:hover {
+        color: var(--color-yellow);
+        text-decoration: underline;
+        text-underline-offset: 5px;
+    }
+
+    .site-footer :where(a, button):focus-visible {
+        outline-color: var(--color-yellow);
     }
 }

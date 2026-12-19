@@ -1,3 +1,4 @@
+import { LegalTable } from '@/components/legal/legal-table';
 import LegalLayout, {
     ADDRESS,
     COMPANY,
@@ -118,13 +119,13 @@ export default function Privacy() {
                 We use these service providers (processors), bound by data
                 processing agreements:
             </p>
-            <table>
+            <LegalTable label="Service providers">
                 <thead>
                     <tr>
-                        <th>Provider</th>
-                        <th>Purpose</th>
-                        <th>Data</th>
-                        <th>Location</th>
+                        <th className="min-w-36">Provider</th>
+                        <th className="min-w-40">Purpose</th>
+                        <th className="min-w-56">Data</th>
+                        <th className="min-w-28">Location</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -137,7 +138,7 @@ export default function Privacy() {
                         </tr>
                     ))}
                 </tbody>
-            </table>
+            </LegalTable>
             <p>
                 When you publish, your post and media go to the social platform
                 you chose, under that platform’s own privacy policy. Transfers

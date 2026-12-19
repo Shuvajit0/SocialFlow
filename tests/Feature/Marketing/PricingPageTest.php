@@ -144,3 +144,16 @@ it('answers "How do I pay?" without naming a payment provider', function () {
             ->and($source)->not->toContain($provider);
     }
 });
+
+it('sends the email box to the sign-up form with the address filled in', function () {
+    $form = (string) file_get_contents(resource_path('js/components/marketing/start-email-form.tsx'));
+
+    // No magic link: the box only opens /register?email=… .
+    expect($form)->toContain('register.url({ query: { email: value } })');
+
+    $this->get('/register?email=ana@example.com')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('auth/register')
+            ->where('email', 'ana@example.com'));
+});

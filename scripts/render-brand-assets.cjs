@@ -2,7 +2,8 @@
  * Renders every brand image from the "SF" lettermark in
  * resources/js/lib/brand.ts (the single source of its path data):
  *
- *   public/favicon.svg         tile + letters, inverted in dark mode
+ *   public/favicon.svg         navy tile, white S, coral F; sky tile, navy S,
+ *                              blue F in dark mode
  *   public/favicon.ico         16 and 32 px (ImageMagick `convert`)
  *   public/apple-touch-icon.png 180 px
  *   public/og-image.png        1200x630 card, from scripts/og-image.html
@@ -37,20 +38,27 @@ const S = constant('MARK_S');
 const F = constant('MARK_F');
 const STROKE = constant('MARK_STROKE');
 
-const letters = (stroke) =>
-    `<g fill="none" stroke="${stroke}" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"><path d="${S}"/><path d="${F}"/></g>`;
+// Brand colours (resources/css/app.css).
+const NAVY = '#0e1b3d';
+const SKY = '#ddeaf6';
+const BLUE = '#2348d6';
+const CORAL = '#ff7f61';
+const WHITE = '#ffffff';
 
-/** Tile + letters; `tile` and `ink` are colours. */
-const mark = (tile, ink) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${tile}"/>${letters(ink)}</svg>`;
+const letters = (s, f) =>
+    `<g fill="none" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"><path stroke="${s}" d="${S}"/><path stroke="${f}" d="${F}"/></g>`;
+
+/** Tile + letters; all three are colours. */
+const mark = (tile, s, f) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${tile}"/>${letters(s, f)}</svg>`;
 
 const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <style>
-.tile { fill: #0a0a0a; } .ink { stroke: #fafafa; }
-@media (prefers-color-scheme: dark) { .tile { fill: #fafafa; } .ink { stroke: #0a0a0a; } }
+.tile { fill: ${NAVY}; } .s { stroke: ${WHITE}; } .f { stroke: ${CORAL}; }
+@media (prefers-color-scheme: dark) { .tile { fill: ${SKY}; } .s { stroke: ${NAVY}; } .f { stroke: ${BLUE}; } }
 </style>
 <rect class="tile" width="32" height="32" rx="7"/>
-<g class="ink" fill="none" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"><path d="${S}"/><path d="${F}"/></g>
+<g fill="none" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"><path class="s" d="${S}"/><path class="f" d="${F}"/></g>
 </svg>
 `;
 
@@ -70,7 +78,7 @@ void (async () => {
             deviceScaleFactor: 1,
         });
         await page.setContent(
-            `<html><body style="margin:0;background:transparent">${mark('#0a0a0a', '#fafafa').replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`,
+            `<html><body style="margin:0;background:transparent">${mark(NAVY, WHITE, CORAL).replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`,
         );
         await page.screenshot({ path: file, omitBackground: true });
         await page.close();
@@ -83,7 +91,7 @@ void (async () => {
         deviceScaleFactor: 1,
     });
     await apple.setContent(
-        `<html><body style="margin:0;background:#0a0a0a"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="180" height="180">${letters('#fafafa')}</svg></body></html>`,
+        `<html><body style="margin:0;background:${NAVY}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="180" height="180">${letters(WHITE, CORAL)}</svg></body></html>`,
     );
     await apple.screenshot({ path: pub('apple-touch-icon.png') });
     await apple.close();
@@ -100,7 +108,7 @@ void (async () => {
     ]);
     fs.rmSync(tmp, { recursive: true, force: true });
 
-    // Open Graph card: the template's [data-mark] gets a light tile.
+    // Open Graph card (navy): the template's [data-mark] gets the sky tile.
     const og = await browser.newPage({
         viewport: { width: 1200, height: 630 },
         deviceScaleFactor: 1,
@@ -110,7 +118,7 @@ void (async () => {
         (svg) => {
             document.querySelector('[data-mark]').innerHTML = svg;
         },
-        mark('#fafafa', '#0a0a0a'),
+        mark(SKY, NAVY, BLUE),
     );
     await og.screenshot({ path: pub('og-image.png') });
     await og.close();

@@ -3,22 +3,35 @@
     <head>
         <meta charset="utf-8" />
         <style>
+            /* Self-hosted faces from node_modules (rendered from file://). */
+            @font-face {
+                font-family: 'Bricolage Grotesque Variable';
+                font-weight: 200 800;
+                src: url(../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2)
+                    format('woff2-variations');
+            }
+            @font-face {
+                font-family: 'Instrument Sans Variable';
+                font-weight: 400 700;
+                src: url(../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2)
+                    format('woff2-variations');
+            }
             body {
                 margin: 0;
                 width: 1200px;
                 height: 630px;
-                font-family: 'Instrument Sans', system-ui, sans-serif;
-                background: #0a0a0a;
-                color: #fafafa;
+                font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+                background: #0e1b3d;
+                color: #ffffff;
                 display: flex;
-                align-items: center;
+                flex-direction: column;
+                justify-content: space-between;
             }
             .wrap {
-                padding: 0 80px;
+                padding: 72px 80px 0;
                 display: flex;
                 gap: 56px;
                 align-items: center;
-                width: 100%;
             }
             .left {
                 flex: 1;
@@ -27,13 +40,15 @@
                 display: flex;
                 align-items: center;
                 gap: 14px;
-                font-size: 30px;
-                font-weight: 600;
-                margin-bottom: 40px;
+                font-family: 'Bricolage Grotesque Variable', sans-serif;
+                font-weight: 800;
+                font-size: 36px;
+                letter-spacing: -0.03em;
+                margin-bottom: 36px;
             }
             .mark {
-                width: 52px;
-                height: 52px;
+                width: 48px;
+                height: 48px;
             }
             .mark svg {
                 width: 100%;
@@ -41,66 +56,83 @@
                 display: block;
             }
             h1 {
-                font-size: 60px;
-                line-height: 1.08;
+                font-family: 'Bricolage Grotesque Variable', sans-serif;
+                font-size: 74px;
+                line-height: 0.95;
                 margin: 0 0 24px;
-                letter-spacing: -1.5px;
-                font-weight: 600;
+                letter-spacing: -0.04em;
+                font-weight: 800;
             }
             p {
-                font-size: 26px;
-                color: #a3a3a3;
+                font-size: 24px;
+                color: #ddeaf6;
                 margin: 0;
                 line-height: 1.4;
             }
             .card {
-                width: 380px;
-                border: 1px solid #262626;
-                border-radius: 20px;
-                background: #171717;
-                padding: 22px;
+                width: 360px;
+                border-radius: 14px;
+                background: #ffffff;
+                color: #0e1b3d;
+                padding: 18px;
+            }
+            .days {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+                border-top: 2px solid #0e1b3d;
+                padding: 8px 0;
+                font-family: 'Bricolage Grotesque Variable', sans-serif;
+                font-weight: 700;
+                font-size: 18px;
             }
             .row {
                 display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 10px;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
             }
-            .day {
-                border: 1px solid #262626;
-                border-radius: 10px;
-                height: 110px;
-                padding: 8px;
+            .slot {
+                height: 92px;
+                border-radius: 8px;
+                padding: 8px 10px;
                 font-size: 14px;
-                color: #737373;
-                background: #0a0a0a;
-            }
-            .chip {
-                margin-top: 8px;
-                border-radius: 6px;
-                padding: 6px;
-                font-size: 13px;
-                line-height: 1.2;
+                font-weight: 600;
+                line-height: 1.25;
             }
             .a {
-                background: #1e1b4b;
-                color: #e0e7ff;
+                background: #ff7f61;
             }
             .b {
-                background: #022c22;
-                color: #d1fae5;
+                background: #2348d6;
+                color: #ffffff;
             }
             .c {
-                background: #451a03;
-                color: #fef3c7;
+                background: #ffd64a;
             }
-            .pill {
-                display: inline-block;
-                margin-bottom: 14px;
-                border-radius: 999px;
-                background: #022c22;
-                color: #d1fae5;
-                font-size: 15px;
-                padding: 4px 12px;
+            .empty {
+                border: 1.5px dashed #8296b5;
+                color: #4a5b7c;
+                font-weight: 400;
+            }
+            .strip {
+                display: grid;
+                grid-template-columns: repeat(7, 1fr);
+                height: 96px;
+                font-family: 'Bricolage Grotesque Variable', sans-serif;
+                font-weight: 800;
+                font-size: 30px;
+                letter-spacing: -0.03em;
+            }
+            .strip span {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .down {
+                clip-path: polygon(0 0, 100% 20%, 100% 100%, 0 80%);
+            }
+            .up {
+                clip-path: polygon(0 20%, 100% 0, 100% 80%, 0 100%);
             }
         </style>
     </head>
@@ -112,30 +144,45 @@
                     <div class="mark" data-mark></div>
                     SocialFlow
                 </div>
-                <h1>Plan, approve and publish your social posts.</h1>
-                <p>
-                    Calendar · Client approvals · Analytics &amp; PDF reports ·
-                    AI drafts
-                </p>
+                <h1>Plan on Monday. Post all week.</h1>
+                <p>Calendar · Approvals · Reports · AI drafts</p>
             </div>
             <div class="card">
-                <span class="pill">✓ Approved</span>
+                <div class="days">
+                    <span>Mon</span><span>Tue</span><span>Wed</span>
+                </div>
                 <div class="row">
-                    <div class="day">
-                        Mon
-                        <div class="chip a">Product launch</div>
-                    </div>
-                    <div class="day">Tue</div>
-                    <div class="day">
-                        Wed
-                        <div class="chip b">Behind the scenes</div>
-                    </div>
-                    <div class="day">
-                        Thu
-                        <div class="chip c">Customer story</div>
-                    </div>
+                    <div class="slot a">Product launch</div>
+                    <div class="slot empty">Empty, 9:00</div>
+                    <div class="slot b">Behind the scenes</div>
+                    <div class="slot c">Customer story</div>
+                    <div class="slot a">Weekly tips</div>
+                    <div class="slot empty">Empty, 18:00</div>
                 </div>
             </div>
+        </div>
+        <div class="strip" aria-hidden="true">
+            <span class="down" style="background: #ffffff; color: #0e1b3d"
+                >Mon</span
+            >
+            <span class="up" style="background: #2348d6; color: #ffffff"
+                >Tue</span
+            >
+            <span class="down" style="background: #ff7f61; color: #0e1b3d"
+                >Wed</span
+            >
+            <span class="up" style="background: #ffd64a; color: #0e1b3d"
+                >Thu</span
+            >
+            <span class="down" style="background: #ddeaf6; color: #0e1b3d"
+                >Fri</span
+            >
+            <span class="up" style="background: #2348d6; color: #ffffff"
+                >Sat</span
+            >
+            <span class="down" style="background: #ff7f61; color: #0e1b3d"
+                >Sun</span
+            >
         </div>
     </body>
 </html>

@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 <style>
-.tile { fill: #0a0a0a; } .ink { stroke: #fafafa; }
-@media (prefers-color-scheme: dark) { .tile { fill: #fafafa; } .ink { stroke: #0a0a0a; } }
+.tile { fill: #0e1b3d; } .s { stroke: #ffffff; } .f { stroke: #ff7f61; }
+@media (prefers-color-scheme: dark) { .tile { fill: #ddeaf6; } .s { stroke: #0e1b3d; } .f { stroke: #2348d6; } }
 </style>
 <rect class="tile" width="32" height="32" rx="7"/>
-<g class="ink" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.2 11.3C13.5 9.9 12.1 9 10.3 9C8.1 9 6.6 10.3 6.6 12.1C6.6 14 8.2 14.7 10.4 15.4C12.7 16.1 14.5 17 14.5 19.5C14.5 21.7 12.8 23 10.4 23C8.4 23 6.9 22.1 6.1 20.6"/><path d="M18.6 23V9H25.6M18.6 15.8H24.2"/></g>
+<g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="s" d="M14.2 11.3C13.5 9.9 12.1 9 10.3 9C8.1 9 6.6 10.3 6.6 12.1C6.6 14 8.2 14.7 10.4 15.4C12.7 16.1 14.5 17 14.5 19.5C14.5 21.7 12.8 23 10.4 23C8.4 23 6.9 22.1 6.1 20.6"/><path class="f" d="M18.6 23V9H25.6M18.6 15.8H24.2"/></g>
 </svg>
